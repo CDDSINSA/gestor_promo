@@ -402,7 +402,7 @@ export default function HomePage({ catalogos, rows = [], actividades = [], comen
     </div>}
 
     {!showProcessHub ? (
-      <div className="home-hub-container">
+      <div className="home-hub-container is-stacked">
         {renderToday()}
         <div className="home-hub-canvas">
           <div className="home-hub-glow-emerald" aria-hidden="true" />

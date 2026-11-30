@@ -143,6 +143,17 @@
   align-items: flex-start;
 }
 
+/* Roles sin el hub de procesos (Operaciones, etc.): "Mi trabajo" va arriba a todo el ancho
+   y los módulos debajo, en vez de quedar como columna angosta al lado. */
+.home-hub-container.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.home-hub-container.is-stacked > .home-today {
+  width: 100%;
+}
+
 .home-hub-canvas {
   position: relative;
   width: 100%;
