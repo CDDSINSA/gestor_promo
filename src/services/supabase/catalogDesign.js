@@ -5,9 +5,11 @@ import { ensureFreshAppSession } from "./session";
 export const CATALOG_DESIGN_WORK_BUCKET = "sns_app_promo";
 export const CATALOG_DESIGN_FINAL_BUCKET = "catalogo_final";
 export const PAGE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+export const PAGE_PDF_MAX_BYTES = 50 * 1024 * 1024;
 export const FINAL_PDF_MAX_BYTES = 80 * 1024 * 1024;
 
 const PAGE_IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
+const PAGE_PDF_TYPE = "application/pdf";
 const PROJECT_STATES = new Set(["planificacion", "en_diseno", "en_revision", "aprobado", "consolidado", "cancelado"]);
 const PAGE_STATES = new Set(["pendiente", "en_diseno", "en_revision", "ajustes", "aprobada", "rechazada", "lista_consolidar"]);
 const COMMENT_TYPES = new Set(["comentario", "observacion", "aprobacion", "rechazo", "ajuste", "precio", "imagen", "general"]);
@@ -35,7 +37,27 @@ function normalizeState(value, allowed, fallback) {
   return allowed.has(clean) ? clean : fallback;
 }
 
+// El arte de una página puede ser JPG, PNG o PDF. Del PDF se guarda además una miniatura PNG
+// con el mismo nombre (mismo UUID) para la tira de miniaturas: <uuid>.pdf y <uuid>.png.
+export function isPdfPath(path) {
+  return /\.pdf$/i.test(String(path || "").split("?")[0]);
+}
+
+export function getPdfPreviewPath(path) {
+  return isPdfPath(path) ? String(path).replace(/\.pdf$/i, ".png") : "";
+}
+
+// Ruta de la imagen que se muestra como miniatura: la imagen misma o la miniatura del PDF.
+export function getPageThumbnailPath(path) {
+  return isPdfPath(path) ? getPdfPreviewPath(path) : String(path || "");
+}
+
+export function isPdfFile(file) {
+  return file?.type === PAGE_PDF_TYPE || (!file?.type && cleanText(file?.name).toLowerCase().endsWith(".pdf"));
+}
+
 function normalizeFileExtension(file) {
+  if (isPdfFile(file)) return "pdf";
   const nameExt = cleanText(file?.name).split(".").pop().toLowerCase();
   if (["jpg", "jpeg", "png"].includes(nameExt)) return nameExt === "jpeg" ? "jpg" : nameExt;
   return file?.type === "image/png" ? "png" : "jpg";
@@ -54,8 +76,14 @@ function getFinalPdfPath(project) {
 
 function validatePageImage(file) {
   if (!file) throw new Error("Seleccione una imagen para subir.");
+  if (isPdfFile(file)) {
+    if (file.size > PAGE_PDF_MAX_BYTES) {
+      throw new Error("El PDF supera el tamano maximo recomendado de 50 MB.");
+    }
+    return;
+  }
   if (!PAGE_IMAGE_TYPES.has(file.type)) {
-    throw new Error("Solo se permiten imagenes JPG, JPEG o PNG.");
+    throw new Error("Solo se permiten imagenes JPG, JPEG o PNG, o un PDF.");
   }
   if (file.size > PAGE_IMAGE_MAX_BYTES) {
     throw new Error("La imagen supera el tamano maximo recomendado de 10 MB.");
@@ -111,18 +139,25 @@ async function insertRow(connection, table, row) {
   return Array.isArray(result) ? result[0] : result;
 }
 
-async function uploadStorageObject(connection, bucket, path, file, upsert = false) {
+async function uploadStorageObject(connection, bucket, path, file, upsert = false, contentType = "") {
   const session = await requireSession(connection);
   const response = await fetchWithTimeout(`${getSupabaseUrl(connection)}/storage/v1/object/${bucket}/${storagePath(path)}`, {
     method: "POST",
     headers: getHeaders(connection, session.access_token, {
-      "Content-Type": file.type || "application/octet-stream",
+      "Content-Type": contentType || file.type || "application/octet-stream",
       "cache-control": "3600",
       "x-upsert": String(upsert),
     }),
     body: file,
   });
   return assertOk(response, "No se pudo subir el archivo a Supabase Storage.");
+}
+
+// URL firmada que el navegador descarga con el nombre indicado (parámetro download de Storage).
+export async function getCatalogDesignDownloadUrl(connection, path, fileName, expiresIn = 300) {
+  const url = await getCatalogDesignSignedUrl(connection, CATALOG_DESIGN_WORK_BUCKET, path, expiresIn);
+  if (!url) throw new Error("No se pudo generar el enlace de descarga.");
+  return `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(fileName || "")}`;
 }
 
 export async function getCatalogDesignSignedUrl(connection, bucket, path, expiresIn = 3600) {
@@ -156,8 +191,19 @@ function mergeUsers(users = [], directory = []) {
   return Array.from(byId.values());
 }
 
+// Compradores por página (docs/supabase_g_comercial_diseno_varios_compradores.sql).
+// null si la tabla aún no existe: la app usa entonces la columna comprador_id.
+export async function loadCatalogDesignPageBuyers(connection) {
+  try {
+    const rows = await selectAll(connection, "catalogo_pagina_compradores", { order: "orden.asc" });
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCatalogDesignData(connection) {
-  const [projects, pages, comments, finals, users, buyers, versions, userDirectory] = await Promise.all([
+  const [projects, pages, comments, finals, users, buyers, versions, userDirectory, pageBuyers] = await Promise.all([
     selectAll(connection, "catalogo_proyecto_diseno", { order: "fecha_creacion.desc" }),
     selectAll(connection, "catalogo_paginas_diseno", { order: "numero_pagina.asc" }),
     selectAll(connection, "catalogo_pagina_comentarios", { select: "*,respuestas:catalogo_pagina_respuestas(*)", order: "fecha_creacion.desc" }),
@@ -166,11 +212,14 @@ export async function loadCatalogDesignData(connection) {
     selectAll(connection, "compradores", { select: "id,comprador,categoria_comprador,division,correo,activo,senior_id", order: "comprador.asc" }),
     selectAll(connection, "catalogo_pagina_versiones", { order: "numero_version.asc" }),
     loadDesignUserDirectory(connection),
+    loadCatalogDesignPageBuyers(connection),
   ]);
 
   return {
     projects,
     pages,
+    // Filas de catalogo_pagina_compradores; null si la tabla aún no existe (ver features/catalogDesign/pageBuyers.js).
+    pageBuyers,
     comments,
     finals,
     users: mergeUsers(users, userDirectory),
@@ -279,16 +328,40 @@ export async function updateCatalogDesignPage(connection, pageId, changes) {
   return patchRowById(connection, "catalogo_paginas_diseno", pageId, row);
 }
 
+// Lista completa de compradores de una página (ADMIN / MARK). El primero queda como comprador principal.
+// Sin el script SQL de varios compradores solo se admite uno, guardado en comprador_id.
+export async function setCatalogDesignPageBuyers(connection, pageId, buyerIds = [], { multiBuyerReady = true } = {}) {
+  const ids = Array.from(new Set((buyerIds || []).map(cleanText).filter(Boolean)));
+  if (!pageId) throw new Error("Seleccione una página.");
+  if (!multiBuyerReady) {
+    if (ids.length > 1) {
+      throw new Error("Para asignar varios compradores primero debe ejecutarse en Supabase el script supabase_g_comercial_diseno_varios_compradores.sql.");
+    }
+    return updateCatalogDesignPage(connection, pageId, { comprador_id: ids[0] || null });
+  }
+  return callRpc(connection, "set_catalog_design_page_buyers", { p_page_id: pageId, p_buyer_ids: ids });
+}
+
 export async function deleteCatalogDesignPages(connection, pageIds = []) {
   const ids = pageIds.filter(Boolean);
   if (!ids.length) return;
   await deleteRowsByValues(connection, "catalogo_paginas_diseno", "id", ids);
 }
 
-export async function uploadCatalogDesignPageImage(connection, page, project, file) {
+// options.preview: PNG (Blob) de la primera página cuando el arte es PDF. Si la miniatura falla,
+// la versión se registra igual y la tira muestra el ícono de PDF.
+export async function uploadCatalogDesignPageImage(connection, page, project, file, options = {}) {
   validatePageImage(file);
   const path = getPageStoragePath(page, project, file);
-  await uploadStorageObject(connection, CATALOG_DESIGN_WORK_BUCKET, path, file);
+  const isPdf = isPdfFile(file);
+  await uploadStorageObject(connection, CATALOG_DESIGN_WORK_BUCKET, path, file, false, isPdf ? PAGE_PDF_TYPE : "");
+  if (isPdf && options.preview) {
+    try {
+      await uploadStorageObject(connection, CATALOG_DESIGN_WORK_BUCKET, getPdfPreviewPath(path), options.preview, false, "image/png");
+    } catch {
+      // Sin miniatura no se bloquea la carga del PDF.
+    }
+  }
   let failure;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -348,7 +421,7 @@ export async function reviewCatalogDesignPage(connection, page, status, comment,
 export async function uploadCatalogDesignFinalPdf(connection, project, file, currentUserId) {
   validateFinalPdf(file);
   const pdfPath = getFinalPdfPath(project);
-  await uploadStorageObject(connection, CATALOG_DESIGN_FINAL_BUCKET, pdfPath, file, true);
+  await uploadStorageObject(connection, CATALOG_DESIGN_FINAL_BUCKET, pdfPath, file, true, PAGE_PDF_TYPE);
   const rows = await upsertRows(connection, "catalogo_consolidado_final", [{
     proyecto_id: project.id,
     pdf_path: pdfPath,

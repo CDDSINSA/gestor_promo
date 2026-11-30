@@ -5,10 +5,13 @@ export const ROLES = {
   OPER: "OPER",
   AUD: "AUD",
   DESIGNER: "DISENADOR",
+  MARKETING_LEAD: "JEFE_MERC",
 };
 
 export const PERMISSIONS = {
   VIEW_HOME: "view:home",
+  // Baldosas de Campañas y Solicitudes especiales en Inicio, solo para ver (sin entrar a Promociones ni Solicitudes).
+  VIEW_PROCESS_TILES: "view:process_tiles",
   VIEW_PROMOS: "view:promos",
   EDIT_PROMOS: "edit:promos",
   VIEW_CONSULTA: "view:consulta",
@@ -29,6 +32,8 @@ export const PERMISSIONS = {
   EXPORT_CONSOLIDADO: "export:consolidado",
   VIEW_EXPORTS: "view:exports",
   DOWNLOAD_EXPORTS: "download:exports",
+  // Entrar a Ajustes (pestañas General y Catálogos). Compradores y Maestro de SKU exigen MANAGE_SETTINGS.
+  VIEW_SETTINGS: "view:settings",
   MANAGE_SETTINGS: "manage:settings",
   SYNC_SUPABASE: "sync:supabase",
   VIEW_FIDELIZACION: "view:fidelizacion",
@@ -44,7 +49,23 @@ export const ROLE_LABELS = {
   [ROLES.OPER]: "Ejecutor",
   [ROLES.AUD]: "Auditor",
   [ROLES.DESIGNER]: "Diseñador",
+  [ROLES.MARKETING_LEAD]: "Jefe de Mercadeo",
 };
+
+const MARKETING_PERMISSIONS = [
+  PERMISSIONS.VIEW_HOME,
+  PERMISSIONS.VIEW_CATALOG_DESIGN,
+  PERMISSIONS.MANAGE_CATALOG_DESIGN,
+  PERMISSIONS.UPLOAD_CATALOG_PAGE,
+  PERMISSIONS.REVIEW_CATALOG_PAGE,
+  PERMISSIONS.VIEW_SEGUIMIENTO,
+  PERMISSIONS.VIEW_CONSOLIDADO,
+  PERMISSIONS.MANAGE_MARKETING_COMMENTS,
+  PERMISSIONS.EXPORT_CONSOLIDADO,
+  PERMISSIONS.VIEW_EXPORTS,
+  PERMISSIONS.DOWNLOAD_EXPORTS,
+  PERMISSIONS.SYNC_SUPABASE,
+];
 
 export const ROLE_PERMISSIONS = {
   [ROLES.ADMIN]: Object.values(PERMISSIONS).filter((permission) => permission !== PERMISSIONS.MANAGE_FIDELIZACION),
@@ -71,19 +92,13 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.VIEW_MARGINS,
     PERMISSIONS.EXPORT_MARGINS,
   ],
-  [ROLES.MARK]: [
-    PERMISSIONS.VIEW_HOME,
-    PERMISSIONS.VIEW_CATALOG_DESIGN,
-    PERMISSIONS.MANAGE_CATALOG_DESIGN,
-    PERMISSIONS.UPLOAD_CATALOG_PAGE,
-    PERMISSIONS.REVIEW_CATALOG_PAGE,
-    PERMISSIONS.VIEW_SEGUIMIENTO,
-    PERMISSIONS.VIEW_CONSOLIDADO,
-    PERMISSIONS.MANAGE_MARKETING_COMMENTS,
-    PERMISSIONS.EXPORT_CONSOLIDADO,
-    PERMISSIONS.VIEW_EXPORTS,
-    PERMISSIONS.DOWNLOAD_EXPORTS,
-    PERMISSIONS.SYNC_SUPABASE,
+  [ROLES.MARK]: MARKETING_PERMISSIONS,
+  // Jefe de Mercadeo: lo mismo que Marketing en Diseño y Consolidado (sin el módulo Exportar), más
+  // Ajustes (General y Catálogos) y las baldosas de Campañas y Solicitudes especiales de Inicio, solo para ver.
+  [ROLES.MARKETING_LEAD]: [
+    ...MARKETING_PERMISSIONS.filter((permission) => permission !== PERMISSIONS.VIEW_EXPORTS),
+    PERMISSIONS.VIEW_PROCESS_TILES,
+    PERMISSIONS.VIEW_SETTINGS,
   ],
   [ROLES.OPER]: [
     PERMISSIONS.VIEW_HOME,
@@ -115,7 +130,7 @@ export const ROLE_PERMISSIONS = {
 
 export const MODULE_PERMISSIONS = {
   home: PERMISSIONS.VIEW_HOME,
-  ajustes: PERMISSIONS.MANAGE_SETTINGS,
+  ajustes: PERMISSIONS.VIEW_SETTINGS,
   promos: PERMISSIONS.VIEW_PROMOS,
   consulta: PERMISSIONS.VIEW_CONSULTA,
   solicitudes: PERMISSIONS.VIEW_SOLICITUDES,
@@ -145,8 +160,18 @@ export function normalizeRole(role) {
     AUT: ROLES.AUD,
     CDD: ROLES.DESIGNER,
     DISEÑADOR: ROLES.DESIGNER,
+    JEFE_MERCADEO: ROLES.MARKETING_LEAD,
+    "JEFE MERCADEO": ROLES.MARKETING_LEAD,
+    "JEFE DE MERCADEO": ROLES.MARKETING_LEAD,
   };
   return aliases[normalized] || normalized;
+}
+
+// Marketing y Jefe de Mercadeo trabajan igual en Diseño de Catálogos y Consolidado.
+// En la base el Jefe de Mercadeo también cuenta como MARK (ver docs/supabase_g_comercial_rol_jefe_merc.sql).
+export function isMarketingRole(role) {
+  const normalized = normalizeRole(role);
+  return normalized === ROLES.MARK || normalized === ROLES.MARKETING_LEAD;
 }
 
 export function getRolePermissions(role) {

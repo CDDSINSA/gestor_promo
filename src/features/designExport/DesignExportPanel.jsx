@@ -1,8 +1,9 @@
 import React, { useState } from "react";
+import { attachPageBuyers, pageHasBuyer } from "../catalogDesign/pageBuyers";
 import { Download, Filter, X } from "lucide-react";
 import { Button, Card, CardContent } from "../../components/ui";
 import { usePermissions } from "../../hooks/usePermissions";
-import { PERMISSIONS, ROLES, normalizeRole } from "../../constants/permissions";
+import { PERMISSIONS, ROLES, isMarketingRole, normalizeRole } from "../../constants/permissions";
 import { PROJECT_STATES } from "../catalogDesign/designPresentation";
 import { loadDesignExportData } from "../../services/supabase/designExport";
 import { exportStyledWorkbook } from "../../services/excelStyleService";
@@ -18,7 +19,7 @@ export default function DesignExportPanel({ catalogos = [], supabaseConnection, 
   const [data, setData] = useState(null);
   const [status, setStatus] = useState({ type: "idle", message: "" });
 
-  const fullAccess = [ROLES.ADMIN, ROLES.MARK].includes(normalizeRole(role));
+  const fullAccess = normalizeRole(role) === ROLES.ADMIN || isMarketingRole(role);
   const busy = status.type === "loading" || status.type === "downloading";
 
   if (!can(PERMISSIONS.VIEW_CATALOG_DESIGN) || !can(PERMISSIONS.DOWNLOAD_EXPORTS)) {
@@ -145,7 +146,7 @@ export default function DesignExportPanel({ catalogos = [], supabaseConnection, 
     data?.pages?.some((page) => page.disenador_id === user.id)
   );
   const buyerOptions = (data?.buyers || []).filter((buyer) =>
-    data?.pages?.some((page) => page.comprador_id === buyer.id)
+    attachPageBuyers(data?.pages || [], data?.pageBuyers ?? null).some((page) => pageHasBuyer(page, buyer.id))
   );
 
   return (

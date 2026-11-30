@@ -58,10 +58,13 @@
   gap: 1rem;
 }
 
+/* La rejilla ya aporta 1rem; se compensa para igualar los 0.75rem del resto de módulos */
+.settings-page > .header:has(+ .module-tabs) {
+  margin-bottom: -0.25rem;
+}
+
 .settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .settings-section-card {

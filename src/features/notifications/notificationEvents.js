@@ -109,7 +109,8 @@ export function buildDesignNotificationEvent({ page, project, actorRole, action,
     mensaje: `${project.nombre_proyecto || project.catalogo_id} · Pagina ${page.numero_pagina}${state ? ` · ${state.replace(/_/g, " ")}` : ""}.`,
     actividadId: project.catalogo_id,
     destinatarioRoles: [ROLES.BUYER, ROLES.DESIGNER].includes(role) ? [ROLES.MARK] : [],
-    destinatarioBuyerIds: role !== ROLES.BUYER && page.comprador_id ? [page.comprador_id] : [],
+    // Referencia: el servidor calcula los destinatarios con todos los compradores de la página.
+    destinatarioBuyerIds: role !== ROLES.BUYER ? (page.comprador_ids || (page.comprador_id ? [page.comprador_id] : [])) : [],
     destinatarioUsuarioIds: page.disenador_id ? [page.disenador_id] : [],
     urlModulo: "catalogDesign",
     // Design comments belong to a different table: never use comentarioId (FK to comentarios).

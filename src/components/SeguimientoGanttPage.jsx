@@ -2,6 +2,9 @@ import React, { useMemo, useState } from "react";
 import { CalendarDays, Clock3, Layers3, ListFilter, Rows3, Users } from "lucide-react";
 import { Button, Card, CardContent, Header, Metric } from "./ui";
 import { classNames } from "../utils/common";
+import { PERMISSIONS } from "../constants/permissions";
+import { usePermissions } from "../hooks/usePermissions";
+import { withoutSpecialRequests } from "../features/home/homeModules";
 import {
   buildSeguimientoItems,
   buildTimelineModel,
@@ -81,7 +84,11 @@ function TimelineRow({ item, index, timeline }) {
   </div>;
 }
 
-export default function SeguimientoGanttPage({ actividades = [], rows = [], catalogos = [], resumen = [] }) {
+export default function SeguimientoGanttPage({ actividades: actividadesProp = [], rows = [], catalogos = [], resumen = [] }) {
+  const { can } = usePermissions();
+  // Quien no entra a Solicitudes (p. ej. Jefe de Mercadeo) ve aquí solo catálogos, igual que Marketing.
+  const hideSpecialRequests = !can(PERMISSIONS.VIEW_SOLICITUDES);
+  const actividades = useMemo(() => (hideSpecialRequests ? withoutSpecialRequests(actividadesProp) : actividadesProp), [actividadesProp, hideSpecialRequests]);
   const [buyerFilter, setBuyerFilter] = useState("Todos");
   const [typeFilter, setTypeFilter] = useState("Todos");
   const [tooltip, setTooltip] = useState(null);

@@ -24,6 +24,7 @@ async function createSync({ service = {}, overrides = {}, promotions = [promo] }
     loadSavedPromotionsFromSupabase: async () => [],
     saveCatalogToSupabase: async (_, payload) => { calls.push(payload); return { sync_mode: "delta", promociones: [{ row_id: "P1", version: 4 }] }; },
     saveSettingsToSupabase: async (_, payload) => { calls.push(payload); return { sync_mode: "delta", promociones: [] }; },
+    saveAvanceToSupabase: async (_, payload) => { calls.push(payload); return { sync_mode: "delta", promociones: [] }; },
     ...service,
   });
   const icons = stub(Object.fromEntries(["CalendarDays", "Download", "FileSpreadsheet", "History", "Home", "Images", "ListChecks", "Percent", "Search", "Settings", "TrendingUp"].map((name) => [name, () => null])));
@@ -428,4 +429,45 @@ test("reconocimiento: una linea guardada sin comprador en el mapeo no se confund
   const local = { row_id: "R1", actividad_id: "C1", comprador: "Ana", tipo_promo: "Descuento", sku: "100392291", tipo_cantidad: "Exacta", cantidad_minima: 1, precio_antes: 243.44, precio_ahora: 158.24, descuento: 0.35, aplica_segmento: "NO" };
   assert.equal(sync.getPromotionContentDifference(local, { ...local, comprador: "" }), "estado_registro");
   assert.equal(sync.getPromotionContentDifference(local, { ...local, cantidad_minima: "1.00", precio_antes: "243.44", precio_ahora: "158.24" }), "");
+});
+
+test("avance autosave sends only that avance and leaves pending promotions untouched", async () => {
+  const h = await createSync({ promotions: [{ ...promo, descuento: 20 }] });
+  h.options.syncedPromotionStateRef.current = h.sync.buildPromotionSyncState([promo]);
+  h.options.catalogos = [{ id: "C1", nombre: "Catalogo 1" }];
+  h.options.compradores = [{ comprador: "Ana", comprador_id: "7" }];
+  const result = await h.hook().onSaveAvance({ catalogo_id: "C1", division: "Ferreteria", comprador: "Ana", terminado: true, fecha_estado: "2026-11-18T10:00:00.000Z" });
+  assert.equal(result.ok, true);
+  assert.equal(h.calls.length, 1);
+  const [payload] = h.calls;
+  assert.equal(payload.avances_catalogo.length, 1);
+  assert.equal(payload.avances_catalogo[0].estado, "Terminado");
+  assert.equal(payload.avances_catalogo[0].comprador_id, "7");
+  assert.equal(payload.avances_catalogo[0].catalogo, "Catalogo 1");
+  assert.equal(payload.promociones, undefined);
+  assert.equal(payload.sync_options.promociones.changed_row_ids.length, 0);
+  assert.equal(payload.sync_options.promociones.deleted_row_ids.length, 0);
+  assert.deepEqual(Array.from(payload.sync_options.avances_catalogo.changed_ids), [payload.avances_catalogo[0].avance_id]);
+  assert.equal(payload.operation_type, "avance");
+  assert.equal(h.state.pending, null, "no confirmation modal");
+  assert.equal(h.options.syncedAvanceStateRef.current.has(payload.avances_catalogo[0].avance_id), true);
+});
+
+test("avance autosave: Reabrir is sent as Pendiente and the general save does not resend it", async () => {
+  const h = await createSync();
+  const id = "C1__ferreteria__ana";
+  h.options.syncedAvanceStateRef.current.set(id, "old-signature");
+  await h.hook().onSaveAvance({ avance_id: id, catalogo_id: "C1", division: "Ferreteria", comprador: "Ana", terminado: false });
+  assert.equal(h.calls[0].avances_catalogo[0].estado, "Pendiente");
+  assert.equal(h.calls[0].avances_catalogo[0].avance_id, id);
+  assert.equal(h.options.syncedAvanceStateRef.current.has(id), false);
+});
+
+test("avance autosave failure reports an error and does not mark it synced", async () => {
+  const h = await createSync({ service: { saveAvanceToSupabase: async () => { throw new Error("No autorizado para modificar el avance X."); } } });
+  const result = await h.hook().onSaveAvance({ catalogo_id: "C1", division: "Ferreteria", comprador: "Ana", terminado: true });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /No tiene permiso/);
+  assert.equal(h.state.status.type, "error");
+  assert.equal(h.options.syncedAvanceStateRef.current.size, 0);
 });

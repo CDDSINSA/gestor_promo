@@ -1,27 +1,26 @@
 import { getRowSegmentList } from "../features/promotions/application/segmentScope";
 import { callRpc } from "../services/supabase/http";
 import { useSkuLookup } from "../features/skuMaster/SkuLookupContext";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
-  Archive,
-  CircleDot,
-  Clock3,
+  CircleAlert,
+  CircleCheck,
+  Columns3,
   Download,
   Edit3,
   ListChecks,
   Plus,
+  Rows3,
   Save,
   Search,
-  UserCheck,
-  Users,
   Percent,
   X,
 } from "lucide-react";
 import { SPECIAL_REQUEST_ARCHIVED_STATUS, SPECIAL_REQUEST_STATUSES } from "../constants";
 import { PERMISSIONS, ROLE_LABELS } from "../constants/permissions";
 import { usePermissions } from "../hooks/usePermissions";
-import { classNames, formatDateTime } from "../utils/common";
+import { classNames } from "../utils/common";
 import {
   addElapsedHours,
   diffHours,
@@ -33,7 +32,10 @@ import {
   numberFromHours,
 } from "../utils/promoHelpers";
 import PromosPageView from "./PromosPage";
-import { Button, Card, CardContent, Header, Metric } from "./ui";
+import { Button, Card, CardContent, Header } from "./ui";
+import SpecialRequestsBoard, { getStatusBoardLabel } from "../features/specialRequests/SpecialRequestsBoard";
+import SpecialRequestDrawer from "../features/specialRequests/SpecialRequestDrawer";
+import { checkStatusMove } from "../features/specialRequests/statusMoves";
 import {
   exportFidelizacionOrce,
   finalizarSolicitudFidelizacion,
@@ -43,16 +45,10 @@ import { buildBuyerNameMap, resolveBuyerName } from "../features/fidelizacion/bu
 import "../styles/pages/promociones-compartido.page.css";
 import "../styles/pages/special-requests.page.css";
 
-function getStatusLabel(status) {
-  return status;
-}
-
-function getStatusBoardLabel(status) {
-  if (status === "Aprobado") return "Aprobadas";
-  if (status === "Nuevo") return "Nuevas";
-  if (status === "Finalizado") return "Finalizadas";
-  return status;
-}
+// Tiempo que un cambio de estado queda pendiente para poder deshacerlo antes de guardarlo
+// (así no se envían notificaciones de un movimiento hecho por error).
+const STATUS_UNDO_MS = 5000;
+const TOAST_MS = 4500;
 
 function normalizeIdList(value) {
   return String(value || "")
@@ -60,10 +56,6 @@ function normalizeIdList(value) {
     .map((item) => item.trim())
     .filter(Boolean)
     .join(", ");
-}
-
-function formatRequestDateTime(value) {
-  return value ? formatDateTime(value) : "Pendiente";
 }
 
 export default function SolicitudesEspecialesPage({ actividades = [], setActividades, rows = [], setRows, comentarios = [], setComentarios, compradores = [], jerarquiaCategorias = [], segmentosClientes = [], skuMaster = {}, skuMasterCount = 0, skuMasterStatus = null, onRefreshSkuMaster, onCancelSkuMaster, responsablesSolicitudes = [], setLogs, setActive, onSaveSupabase, supabaseReady, supabaseConnection = null, saveSupabaseStatus, isSyncing, refreshStatus = { type: "idle", message: "" } }) {
@@ -78,11 +70,23 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
   const canEditRequestDates = canManageRequests || canCreateSpecial;
   const canSyncSupabase = can(PERMISSIONS.SYNC_SUPABASE);
   const [activeTab, setActiveTab] = useState("seguimiento");
+  const [dismissedRefreshMessage, setDismissedRefreshMessage] = useState("");
+  useEffect(() => {
+    if (!refreshStatus.message || refreshStatus.type === "error") return undefined;
+    const timer = window.setTimeout(() => setDismissedRefreshMessage(refreshStatus.message), 5000);
+    return () => window.clearTimeout(timer);
+  }, [refreshStatus.message, refreshStatus.type]);
+  const visibleRefreshMessage = refreshStatus.message && (refreshStatus.type === "error" || refreshStatus.message !== dismissedRefreshMessage) ? refreshStatus.message : "";
   const [search, setSearch] = useState("");
   const [buyerFilter, setBuyerFilter] = useState("Todos");
-  const [appliedSearch, setAppliedSearch] = useState(null);
-  const [appliedBuyerFilter, setAppliedBuyerFilter] = useState("Todos");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [viewMode, setViewMode] = useState("tablero");
   const [selectedId, setSelectedId] = useState("");
+  const [detailId, setDetailId] = useState("");
+  const [pendingMoves, setPendingMoves] = useState({});
+  const [flashId, setFlashId] = useState("");
+  const [toast, setToast] = useState(null);
+  const [focusResponsableKey, setFocusResponsableKey] = useState(0);
   const [finishModal, setFinishModal] = useState(null);
   const [assignmentError, setAssignmentError] = useState("");
 
@@ -140,17 +144,16 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
     return ["Todos", ...Array.from(new Set(values)).sort((a, b) => a.localeCompare(b))];
   }, [specialRequests]);
   const filteredRequests = useMemo(() => {
-    if (appliedSearch === null) return [];
-    const term = appliedSearch.trim().toLowerCase();
-    const buyerTerm = appliedBuyerFilter === "Todos" ? "" : appliedBuyerFilter;
+    const term = search.trim().toLowerCase();
+    const buyerTerm = buyerFilter === "Todos" ? "" : buyerFilter;
     return specialRequests.filter((item) => {
       const buyer = item.comprador || item.solicitante || "";
       const matchesBuyer = !buyerTerm || buyer === buyerTerm;
-      const matchesTerm = !term || `${item.actividad_id} ${item.nombre_actividad} ${buyer} ${item.responsable} ${item.canal}`.toLowerCase().includes(term);
+      const matchesTerm = !term || `${item.actividad_id} ${item.nombre_actividad} ${buyer} ${item.responsable} ${item.canal} ${item.motivo_solicitud || ""}`.toLowerCase().includes(term);
       return matchesBuyer && matchesTerm;
     });
-  }, [specialRequests, appliedSearch, appliedBuyerFilter]);
-  const selected = filteredRequests.find((item) => item.actividad_id === selectedId) || filteredRequests[0] || null;
+  }, [specialRequests, search, buyerFilter]);
+  const selected = specialRequests.find((item) => item.actividad_id === selectedId) || filteredRequests[0] || null;
   const selectedRows = useMemo(() => selected ? rows.filter((row) => (row.actividadId || row.actividad_id || row.catalogo_id || row.catalogoId || "") === selected.actividad_id) : [], [rows, selected]);
   const firstSelectedRow = selectedRows[0] || {};
   const selectedInitialPromoType = firstSelectedRow.tipoPromo || firstSelectedRow.tipo_promo || "Descuento";
@@ -165,20 +168,10 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
     segmento_cliente: (firstSelectedRow.alcanceTipo || firstSelectedRow.alcance_tipo) === "SEGMENTO" ? (firstSelectedRow.alcanceValor || firstSelectedRow.alcance_valor || "") : "",
   } : null;
 
-  const applySearch = () => {
-    setAppliedSearch(search);
-    setAppliedBuyerFilter(buyerFilter);
-    setSelectedId("");
-    setAssignmentError("");
-  };
-
-  const clearSearch = () => {
+  const clearFilters = () => {
     setSearch("");
     setBuyerFilter("Todos");
-    setAppliedSearch(null);
-    setAppliedBuyerFilter("Todos");
-    setSelectedId("");
-    setAssignmentError("");
+    setStatusFilter("");
   };
 
   const applyActivityChanges = (activity, changes, action) => {
@@ -223,8 +216,8 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
     applyActivityChanges(activity, { [field]: value, fecha_modificacion: new Date().toISOString() }, action);
   };
 
-  const performStatusChange = async (activity, nextStatus, extraChanges = {}, customAction = "") => {
-    if (!activity || !canChangeStatus || statusSaving) return false;
+  const performStatusChange = async (activity, nextStatus, extraChanges = {}, customAction = "", { queued = false } = {}) => {
+    if (!activity || !canChangeStatus || (statusSaving && !queued)) return false;
     const currentStatus = normalizeSpecialRequestStatus(activity.estado);
     const targetStatus = normalizeSpecialRequestStatus(nextStatus);
     if (currentStatus === targetStatus) return;
@@ -287,11 +280,6 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
     }
 
     performStatusChange(activity, targetStatus);
-  };
-
-  const archiveRequest = (activity) => {
-    if (!canChangeStatus || statusSaving || !activity || normalizeSpecialRequestStatus(activity.estado) !== "Finalizado") return;
-    performStatusChange(activity, SPECIAL_REQUEST_ARCHIVED_STATUS, {}, `Archivo solicitud ${activity.actividad_id}`);
   };
 
   const confirmFinish = async () => {
@@ -364,98 +352,319 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
   };
 
   const getTotalElapsed = (activity) => numberFromHours(activity.tiempo_total_horas) + getCurrentElapsed(activity);
+  // ---- Cambios de estado desde el tablero (arrastrar, botón de tarjeta o panel) ----
+  const getEffectiveStatus = useCallback((item) => pendingMoves[item.actividad_id]?.to || normalizeSpecialRequestStatus(item.estado), [pendingMoves]);
   const statusTotals = SPECIAL_REQUEST_STATUSES.reduce((acc, status) => {
-    acc[status] = specialRequests.filter((item) => normalizeSpecialRequestStatus(item.estado) === status).length;
+    acc[status] = filteredRequests.filter((item) => getEffectiveStatus(item) === status).length;
     return acc;
   }, {});
+  const pendingIds = useMemo(() => new Set(Object.keys(pendingMoves)), [pendingMoves]);
+
+  const showToast = useCallback((message, tone = "success", undo = null) => {
+    setToast({ id: Date.now(), message, tone, undo });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), toast.undo ? STATUS_UNDO_MS : TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!flashId) return undefined;
+    const timer = window.setTimeout(() => setFlashId(""), 1600);
+    return () => window.clearTimeout(timer);
+  }, [flashId]);
+
+  // Referencias a lo más reciente para los temporizadores (evita cierres obsoletos).
+  const performRef = useRef(performStatusChange);
+  performRef.current = performStatusChange;
+  const requestsRef = useRef(specialRequests);
+  requestsRef.current = specialRequests;
+  const pendingRef = useRef({});
+  const commitChainRef = useRef(Promise.resolve());
+
+  const commitMove = useCallback((actividadId) => {
+    const pending = pendingRef.current[actividadId];
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    // Se guardan en serie para no chocar con el bloqueo de "guardando".
+    commitChainRef.current = commitChainRef.current.then(async () => {
+      const activity = requestsRef.current.find((item) => item.actividad_id === actividadId) || pending.activity;
+      const action = pending.to === SPECIAL_REQUEST_ARCHIVED_STATUS ? `Archivo solicitud ${actividadId}` : "";
+      const saved = await performRef.current(activity, pending.to, {}, action, { queued: true });
+      delete pendingRef.current[actividadId];
+      setPendingMoves((current) => {
+        const nextMoves = { ...current };
+        delete nextMoves[actividadId];
+        return nextMoves;
+      });
+      if (saved === false) {
+        setFlashId(actividadId);
+        showToast(`No se pudo cambiar el estado de ${activity.nombre_actividad || actividadId}.`, "error");
+      }
+    });
+  }, [showToast]);
+
+  // Si se sale del módulo con cambios pendientes, se guardan de inmediato.
+  useEffect(() => () => {
+    Object.keys(pendingRef.current).forEach((id) => commitMove(id));
+  }, [commitMove]);
+
+  const undoMove = (actividadId) => {
+    const pending = pendingRef.current[actividadId];
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    delete pendingRef.current[actividadId];
+    setPendingMoves((current) => {
+      const nextMoves = { ...current };
+      delete nextMoves[actividadId];
+      return nextMoves;
+    });
+    setFlashId(actividadId);
+    setToast(null);
+  };
+
+  const scheduleMove = (activity, to) => {
+    const id = activity.actividad_id;
+    const from = normalizeSpecialRequestStatus(activity.estado);
+    const timer = window.setTimeout(() => commitMove(id), STATUS_UNDO_MS);
+    pendingRef.current[id] = { to, from, timer, activity };
+    setPendingMoves((current) => ({ ...current, [id]: { to, from } }));
+    setFlashId(id);
+    setAssignmentError("");
+    const name = activity.nombre_actividad || id;
+    showToast(to === SPECIAL_REQUEST_ARCHIVED_STATUS ? `${name} archivada` : `${name} pasa a ${to}`, "success", () => undoMove(id));
+  };
+
+  const checkMove = useCallback((activity, to) => checkStatusMove({
+    activity,
+    from: getEffectiveStatus(activity),
+    to,
+    canManageRequests,
+  }), [getEffectiveStatus, canManageRequests]);
+
+  const openDetail = (actividadId) => {
+    setDetailId(actividadId);
+    setAssignmentError("");
+  };
+
+  const closeDetail = () => {
+    const id = detailId;
+    setDetailId("");
+    setAssignmentError("");
+    window.requestAnimationFrame(() => {
+      document.querySelector(`[data-request-id="${CSS.escape(id)}"] .special-request-card-main, tr[data-request-id="${CSS.escape(id)}"]`)?.focus();
+    });
+  };
+
+  const requestMove = (activity, to) => {
+    if (!activity || !canChangeStatus) return;
+    if (pendingRef.current[activity.actividad_id]) {
+      showToast("Espere a que se guarde el cambio anterior de esta solicitud.", "error");
+      return;
+    }
+    const result = checkMove(activity, to);
+    if (result.same) return;
+    if (!result.ok) {
+      if (result.needsResponsable) {
+        openDetail(activity.actividad_id);
+        setFocusResponsableKey((value) => value + 1);
+      }
+      showToast(result.reason, "error");
+      return;
+    }
+    if (result.needsIds) {
+      requestStatusChange(activity, "Finalizado");
+      return;
+    }
+    scheduleMove(activity, to);
+  };
+
+  const archiveFromDetail = (activity) => {
+    if (!canChangeStatus || normalizeSpecialRequestStatus(activity.estado) !== "Finalizado" || pendingRef.current[activity.actividad_id]) return;
+    setDetailId("");
+    scheduleMove(activity, SPECIAL_REQUEST_ARCHIVED_STATUS);
+  };
+
+  const openEditFromDetail = (activity) => {
+    setSelectedId(activity.actividad_id);
+    setDetailId("");
+    setActiveTab("editar");
+  };
+
+  // Esc cierra el panel (salvo que haya un modal abierto, que tiene prioridad).
+  useEffect(() => {
+    if (!detailId) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape" || finishModal || document.querySelector(".modal-backdrop")) return;
+      closeDetail();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
+
+  const detailActivity = detailId ? specialRequests.find((item) => item.actividad_id === detailId) || null : null;
+  const detailStatus = detailActivity ? getEffectiveStatus(detailActivity) : "";
+  const visibleListRequests = statusFilter ? filteredRequests.filter((item) => getEffectiveStatus(item) === statusFilter) : filteredRequests;
+  const detailHidden = Boolean(detailActivity) && !(viewMode === "lista" ? visibleListRequests : filteredRequests).some((item) => item.actividad_id === detailId);
+  const hasFilters = Boolean(search.trim()) || buyerFilter !== "Todos" || Boolean(statusFilter);
   const selectedStatus = selected ? normalizeSpecialRequestStatus(selected.estado) : "";
   const selectedIsFidelizacion = Boolean(selected) && (String(selected.actividad_id || "").startsWith("FID-") || selected.subtipo === "FIDELIZACION");
   const saveSupabaseLabel = saveSupabaseStatus === "saving" ? "Guardando..." : saveSupabaseStatus === "error" ? "Reintentar" : saveSupabaseStatus === "success" ? "Guardado" : "Guardar cambios";
 
-  return <div>
-    <Header title="Solicitudes especiales" subtitle="Seguimiento operativo de promociones especiales desde solicitud hasta resolucion." />
-    {assignmentError && <p role="alert" className="modal-error">{assignmentError}</p>}
-    {refreshStatus.message && <div className={classNames("status-message", refreshStatus.type === "error" && "error")}>{refreshStatus.message}</div>}
-    <div className="special-request-tabs" role="tablist" aria-label="Vista de solicitudes especiales">
-      <button type="button" className={activeTab === "seguimiento" ? "selected" : ""} onClick={() => setActiveTab("seguimiento")}><ListChecks size={16}/> Seguimiento</button>
-      <button type="button" className={activeTab === "editar" ? "selected" : ""} onClick={() => setActiveTab("editar")}><Edit3 size={16}/> Editar solicitud</button>
+  return <div className="special-requests-page">
+    <Header title="Solicitudes especiales" subtitle="Seguimiento operativo de promociones especiales desde solicitud hasta resolución." />
+    <div className="module-tabs-bar special-request-tabs-bar">
+      <div className="special-request-tabs module-tabs" role="tablist" aria-label="Vista de solicitudes especiales">
+        <button type="button" role="tab" aria-selected={activeTab === "seguimiento"} className={activeTab === "seguimiento" ? "selected" : ""} onClick={() => setActiveTab("seguimiento")}><ListChecks size={16} aria-hidden="true"/><span>Seguimiento</span></button>
+        <button type="button" role="tab" aria-selected={activeTab === "editar"} className={activeTab === "editar" ? "selected" : ""} onClick={() => setActiveTab("editar")}><Edit3 size={16} aria-hidden="true"/><span>Editar solicitud</span></button>
+      </div>
+      <div className="special-tabs-end">
+        {visibleRefreshMessage && <div role="status" aria-live="polite" className={classNames("module-tabs-status", refreshStatus.type === "error" && "error")}>
+          {refreshStatus.type === "error" ? <CircleAlert size={14} aria-hidden="true"/> : <CircleCheck size={14} aria-hidden="true"/>}
+          <span>{visibleRefreshMessage}</span>
+        </div>}
+        {canCreateSpecial && <Button className="special-btn-sm" onClick={() => setActive("especial")}><Plus size={15} aria-hidden="true"/> Nueva especial</Button>}
+      </div>
     </div>
-    {activeTab === "seguimiento" && <div className="special-request-kpis">
-      <Metric title="Nuevas" value={statusTotals.Nuevo || 0} icon={CircleDot}/>
-      <Metric title="Aprobadas" value={statusTotals.Aprobado || 0} icon={UserCheck}/>
-      <Metric title="En trabajo" value={statusTotals["En trabajo"] || 0} icon={Clock3}/>
-      <Metric title="Finalizadas" value={statusTotals.Finalizado || 0} icon={ListChecks}/>
+
+    <div className="special-toolbar">
+      {activeTab === "seguimiento" && <div className="special-status-chips" role="group" aria-label="Filtrar por estado">
+        {SPECIAL_REQUEST_STATUSES.map((status) => (
+          <button key={status} type="button" className="special-status-chip" aria-pressed={statusFilter === status} onClick={() => setStatusFilter((current) => (current === status ? "" : status))}>
+            <span className={classNames("special-status-dot", `status-dot-${getSpecialRequestStatusKey(status)}`)} aria-hidden="true"/>
+            {getStatusBoardLabel(status)}
+            <strong>{statusTotals[status] || 0}</strong>
+          </button>
+        ))}
+      </div>}
+      <div className="special-toolbar-end">
+        <label className="special-request-buyer-filter">
+          <span className="special-sr-only">Comprador</span>
+          <select value={buyerFilter} onChange={(e) => setBuyerFilter(e.target.value)} aria-label="Filtrar por comprador">
+            {buyerOptions.map((buyer) => <option key={buyer} value={buyer}>{buyer === "Todos" ? "Todos los compradores" : buyer}</option>)}
+          </select>
+        </label>
+        <div className="search compact special-search">
+          <Search size={16} aria-hidden="true"/>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nombre o ID" aria-label="Buscar solicitud" />
+          {search && <button type="button" className="special-search-clear" onClick={() => setSearch("")} aria-label="Limpiar búsqueda"><X size={14}/></button>}
+        </div>
+        {activeTab === "seguimiento" && <div className="special-view-toggle" role="group" aria-label="Vista">
+          <button type="button" aria-pressed={viewMode === "tablero"} onClick={() => setViewMode("tablero")}><Columns3 size={14} aria-hidden="true"/> Tablero</button>
+          <button type="button" aria-pressed={viewMode === "lista"} onClick={() => setViewMode("lista")}><Rows3 size={14} aria-hidden="true"/> Lista</button>
+        </div>}
+      </div>
+    </div>
+
+    {activeTab === "seguimiento" && canChangeStatus && viewMode === "tablero" && <p className="special-board-tip">Arrastre una tarjeta a la columna siguiente para cambiar su estado, o use el botón que aparece al pasar el mouse.</p>}
+
+    {activeTab === "seguimiento" && <div className={classNames("special-workspace", detailActivity && "has-drawer")}>
+      {viewMode === "tablero" ? (
+        <SpecialRequestsBoard
+          items={filteredRequests}
+          getStatus={getEffectiveStatus}
+          statusFilter={statusFilter}
+          selectedId={detailId}
+          flashId={flashId}
+          pendingIds={pendingIds}
+          canDrag={canChangeStatus}
+          hasDrawer={Boolean(detailActivity)}
+          rowCounts={rowCounts}
+          getTotalElapsed={getTotalElapsed}
+          checkMove={checkMove}
+          onOpen={openDetail}
+          onRequestMove={requestMove}
+        />
+      ) : (
+        <div className="special-list-view">
+          <table className="special-list-table">
+            <thead><tr><th>Solicitud</th><th>Estado</th><th>Comprador</th><th>Responsable</th><th>Canal</th><th className="is-number">SKU</th><th className="is-number">Tiempo total</th></tr></thead>
+            <tbody>
+              {visibleListRequests.map((item) => {
+                const status = getEffectiveStatus(item);
+                const isSelected = detailId === item.actividad_id;
+                return <tr
+                  key={item.actividad_id}
+                  data-request-id={item.actividad_id}
+                  className={classNames(isSelected && "is-selected", flashId === item.actividad_id && "is-flash")}
+                  tabIndex={0}
+                  aria-selected={isSelected}
+                  onClick={() => openDetail(item.actividad_id)}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openDetail(item.actividad_id); } }}
+                >
+                  <td><strong>{item.nombre_actividad || item.actividad_id}</strong><small>{item.actividad_id}</small></td>
+                  <td><span className={classNames("status-badge", `status-${getSpecialRequestStatusKey(status)}`)}>{status}</span></td>
+                  <td>{item.comprador || item.solicitante || "Sin comprador"}</td>
+                  <td className={item.responsable ? "" : "is-unassigned"}>{item.responsable || "Sin asignar"}</td>
+                  <td>{item.canal || "Sin canal"}</td>
+                  <td className="is-number">{rowCounts.get(item.actividad_id) || 0}</td>
+                  <td className="is-number">{formatDurationHours(getTotalElapsed(item))}</td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+          {!visibleListRequests.length && <div className="empty-state">{specialRequests.length ? "No hay solicitudes con estos filtros." : "No hay solicitudes especiales activas."}</div>}
+        </div>
+      )}
+      {detailActivity && <SpecialRequestDrawer
+        activity={detailActivity}
+        status={detailStatus}
+        isPending={pendingIds.has(detailActivity.actividad_id)}
+        isHidden={detailHidden}
+        rowCount={rowCounts.get(detailActivity.actividad_id) || 0}
+        responsables={responsables}
+        assignmentError={assignmentError}
+        canChangeStatus={canChangeStatus}
+        canManageRequests={canManageRequests}
+        canSyncSupabase={canSyncSupabase}
+        statusSaving={statusSaving}
+        saveLabel={saveSupabaseLabel}
+        saveDisabled={!supabaseReady || isSyncing}
+        focusResponsableKey={focusResponsableKey}
+        currentHours={getCurrentElapsed(detailActivity)}
+        totalHours={getTotalElapsed(detailActivity)}
+        checkMove={checkMove}
+        onRequestMove={requestMove}
+        onArchive={archiveFromDetail}
+        onUpdateField={updateField}
+        onSave={onSaveSupabase}
+        onExportOrce={handleExportOrceFromCanvas}
+        onEditSku={openEditFromDetail}
+        onOpenFidelizacion={() => setActive("fidelizacion")}
+        onClearFilters={clearFilters}
+        onClose={closeDetail}
+      />}
     </div>}
 
-    <div className="special-request-top">
+    {activeTab === "editar" && assignmentError && <p role="alert" className="modal-error">{assignmentError}</p>}
+    {activeTab === "editar" && <div className="special-request-top">
       <Card className="special-request-list-card">
         <CardContent>
           <div className="section-head">
-            <div><h2>Solicitudes</h2><span>{appliedSearch === null ? "Presione Buscar para cargar" : `${filteredRequests.length} visibles`}</span></div>
-            <div className="toolbar-actions">
-              <label className="special-request-buyer-filter"><span>Comprador</span><select value={buyerFilter} onChange={(e) => setBuyerFilter(e.target.value)}>{buyerOptions.map((buyer) => <option key={buyer}>{buyer}</option>)}</select></label>
-              <div className="search compact"><Search size={16}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar solicitud" /></div>
-              <Button variant="outline" onClick={applySearch}><Search size={16}/> Buscar</Button>
-              <Button variant="outline" onClick={clearSearch}><X size={16}/> Limpiar</Button>
-            </div>
+            <div><h2>Solicitudes</h2><span>{filteredRequests.length} visibles</span></div>
           </div>
           <div className="special-request-list">
             {filteredRequests.map((item) => {
-              const status = normalizeSpecialRequestStatus(item.estado);
+              const status = getEffectiveStatus(item);
               const isSelected = selected?.actividad_id === item.actividad_id;
-              return <button key={item.actividad_id} className={classNames("special-request-row", isSelected && "selected")} onClick={() => setSelectedId(item.actividad_id)}>
+              return <button type="button" key={item.actividad_id} className={classNames("special-request-row", isSelected && "selected")} onClick={() => setSelectedId(item.actividad_id)} aria-pressed={isSelected}>
                 <div><strong>{item.nombre_actividad || item.actividad_id}</strong><span>{item.actividad_id} · {item.comprador || item.solicitante || "Sin comprador"}</span></div>
-                <span className={classNames("status-badge", `status-${getSpecialRequestStatusKey(status)}`)}>{getStatusLabel(status)}</span>
+                <span className={classNames("status-badge", `status-${getSpecialRequestStatusKey(status)}`)}>{status}</span>
                 <small>{rowCounts.get(item.actividad_id) || 0} SKU · {item.canal || "Sin canal"}</small>
               </button>;
             })}
-            {appliedSearch === null && <div className="empty-state">Use Buscar para cargar solicitudes especiales.</div>}
-            {appliedSearch !== null && !filteredRequests.length && <div className="empty-state">No hay solicitudes especiales con ese filtro.</div>}
+            {!filteredRequests.length && <div className="empty-state">{hasFilters ? "No hay solicitudes especiales con ese filtro." : "No hay solicitudes especiales activas."}</div>}
           </div>
         </CardContent>
       </Card>
 
-      {activeTab === "seguimiento" ? <Card className="special-request-detail-card">
-        <CardContent>
-          <div className="section-head">
-            <div><h2>{selected ? selected.nombre_actividad : "Detalle"}</h2><span>{selected ? selected.actividad_id : "Seleccione una solicitud"}</span></div>
-            <div className="toolbar-actions">
-              {selected && (String(selected.actividad_id || "").startsWith("FID-") || selected.subtipo === "FIDELIZACION") && (
-                <Button
-                  style={{ background: "#006b3f", color: "#fff" }}
-                  onClick={() => handleExportOrceFromCanvas(selected)}
-                  title="Descargar archivo plano para ORCE"
-                >
-                  <Download size={15}/> Exportar ORCE
-                </Button>
-              )}
-              {selected && canCreateSpecial && <Button variant="outline" onClick={() => setActive("especial")}><Plus size={16}/> Nueva especial</Button>}
-              {canSyncSupabase && <Button onClick={onSaveSupabase} disabled={!supabaseReady || isSyncing}><Save size={16}/> {saveSupabaseLabel}</Button>}
-            </div>
-          </div>
-          {selected ? <div className="special-detail-grid">
-            <label className="field"><span>Estado</span><select value={selectedStatus} onChange={(e) => requestStatusChange(selected, e.target.value)} disabled={!canChangeStatus || statusSaving}>{SPECIAL_REQUEST_STATUSES.map((status) => <option key={status} value={status}>{getStatusLabel(status)}</option>)}</select></label>
-            <label className="field"><span>Responsable</span><select value={selected.responsable || ""} onChange={(e) => updateField(selected, "responsable", e.target.value)} disabled={!canManageRequests}><option value="">Sin asignar</option>{selected.responsable && !responsables.some((item) => item.nombre === selected.responsable) && <option value={selected.responsable}>{selected.responsable} - no esta en catalogo</option>}{responsables.map((item) => <option key={item.responsable_id || item.nombre} value={item.nombre}>{item.area ? `${item.nombre} - ${item.area}` : item.nombre}</option>)}</select></label>
-            {assignmentError && <p className="modal-error wide">{assignmentError}</p>}
-            <label className="field"><span>Comprador</span><input value={selected.comprador || selected.solicitante || ""} readOnly /></label>
-            <label className="field"><span>Canal</span><input value={selected.canal || ""} readOnly /></label>
-            <label className="field"><span>Tiempo actual</span><input value={formatDurationHours(getCurrentElapsed(selected))} readOnly /></label>
-            <label className="field"><span>Tiempo total</span><input value={formatDurationHours(getTotalElapsed(selected))} readOnly /></label>
-            <label className="field"><span>ID promos finalizadas</span><input value={selected.promo_ids || ""} readOnly placeholder="Pendiente" /></label>
-            <label className="field"><span>ID ofertas finalizadas</span><input value={selected.oferta_ids || ""} readOnly placeholder="Pendiente" /></label>
-            <label className="field wide"><span>Recursos ocupados</span><textarea value={selected.recursos_ocupados || ""} onChange={(e) => updateField(selected, "recursos_ocupados", e.target.value)} placeholder="Ej. pricing, pauta digital, diseno, rotulacion" readOnly={!canManageRequests} /></label>
-            <div className="special-timeline wide">{SPECIAL_REQUEST_STATUSES.map((status) => {
-              const key = getSpecialRequestStatusKey(status);
-              return <div key={status}><span>{getStatusLabel(status)}</span><strong>{formatRequestDateTime(selected[`fecha_${key}`])}</strong><small>{formatDurationHours(selected[`tiempo_${key}_horas`] || 0)}</small></div>;
-            })}</div>
-          </div> : <div className="empty-state">Seleccione una solicitud para asignar responsable y recursos.</div>}
-        </CardContent>
-      </Card> : <Card className="special-request-detail-card">
+      <Card className="special-request-detail-card">
         <CardContent>
           <div className="section-head">
             <div><h2>{selected ? "Editar solicitud" : "Seleccione una solicitud"}</h2><span>{selected ? `${selected.actividad_id} · ${selectedRows.length} SKU` : "Use la lista para abrir la grilla"}</span></div>
             <div className="toolbar-actions">
-              {canCreateSpecial && <Button variant="outline" onClick={() => setActive("especial")}><Plus size={16}/> Nueva especial</Button>}
               {canSyncSupabase && <Button onClick={onSaveSupabase} disabled={!supabaseReady || isSyncing}><Save size={16}/> {saveSupabaseLabel}</Button>}
             </div>
           </div>
@@ -466,12 +675,12 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
               <label className="field"><span>Fecha fin</span><input type="date" value={selected.fecha_fin || ""} readOnly={!canEditRequestDates} min={selected.fecha_inicio || undefined} onChange={(e) => e.target.value && (!selected.fecha_inicio || e.target.value >= selected.fecha_inicio) && updateField(selected, "fecha_fin", e.target.value)} /></label>
             </>}
             <div><strong>{selected.actividad_id}</strong><span>{selected.comprador || selected.solicitante || "Sin comprador"} · {selected.canal || "Sin canal"}</span></div>
-            <span className={classNames("status-badge", `status-${getSpecialRequestStatusKey(selectedStatus)}`)}>{getStatusLabel(selectedStatus)}</span>
-          </div> : <div className="empty-state">Busque y seleccione una solicitud especial para editar sus SKU.</div>}
+            <span className={classNames("status-badge", `status-${getSpecialRequestStatusKey(selectedStatus)}`)}>{selectedStatus}</span>
+          </div> : <div className="empty-state">Seleccione una solicitud de la lista para editar sus SKU.</div>}
           {selected && !selectedIsFidelizacion && canEditRequestDates && <small className="special-date-hint">Al guardar un cambio de fecha fin se avisa al Ejecutor. Si la solicitud estaba Aprobada o Finalizada, vuelve a «En trabajo» con el mismo responsable.</small>}
         </CardContent>
-      </Card>}
-    </div>
+      </Card>
+    </div>}
 
     {activeTab === "editar" && selected && (String(selected.actividad_id || "").startsWith("FID-") || selected.subtipo === "FIDELIZACION") ? (
       <Card style={{ marginTop: "1rem" }}>
@@ -523,51 +732,7 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
         title="Editar SKU de solicitud"
         subtitle="Corrija descuentos, precios, SKU y comentarios de la solicitud especial seleccionada."
       />
-    </div> : activeTab === "editar" ? <div className="empty-state">Use Buscar y seleccione una solicitud para habilitar la edición.</div> : null}
-
-    {activeTab === "seguimiento" && <div className="special-board">
-      {SPECIAL_REQUEST_STATUSES.map((status) => {
-        const key = getSpecialRequestStatusKey(status);
-        const items = filteredRequests.filter((item) => normalizeSpecialRequestStatus(item.estado) === status);
-        const nextStatus = SPECIAL_REQUEST_STATUSES[SPECIAL_REQUEST_STATUSES.indexOf(status) + 1];
-        return <section key={status} className={classNames("special-board-column", `status-${key}`)}>
-          <div className="special-board-head"><strong>{getStatusBoardLabel(status)}</strong><span>{items.length}</span></div>
-          <div className="special-board-list">
-            {items.map((item) => {
-              const isFidelizacion = String(item.actividad_id || "").startsWith("FID-") || item.subtipo === "FIDELIZACION";
-              return (
-                <article key={item.actividad_id} className={classNames("special-task-card", selected?.actividad_id === item.actividad_id && "selected")} onClick={() => setSelectedId(item.actividad_id)}>
-                  <div><strong>{item.nombre_actividad || item.actividad_id}</strong><span>{item.actividad_id}</span></div>
-                  <p>{item.motivo_solicitud || "Sin motivo registrado"}</p>
-                  <div className="special-task-meta">
-                    <span><Users size={13}/>{item.comprador || item.solicitante || "Sin comprador"}</span>
-                    <span><UserCheck size={13}/>{item.responsable || "Sin asignar"}</span>
-                    <span><Clock3 size={13}/>{formatDurationHours(getTotalElapsed(item))}</span>
-                  </div>
-                  {isFidelizacion && (
-                    <Button
-                      variant="outline"
-                      className="btn-sm"
-                      style={{ marginTop: "0.45rem", width: "100%", justifyContent: "center", borderColor: "#006b3f", color: "#006b3f" }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleExportOrceFromCanvas(item);
-                      }}
-                      title="Descargar formato plano para procesar en ORCE"
-                    >
-                      <Download size={13} /> Exportar ORCE
-                    </Button>
-                  )}
-                  {canChangeStatus && nextStatus && <Button disabled={statusSaving} variant="outline" onClick={(event) => { event.stopPropagation(); requestStatusChange(item, nextStatus); }}><ArrowRight size={14}/> {getStatusLabel(nextStatus)}</Button>}
-                  {canChangeStatus && status === "Finalizado" && <Button disabled={statusSaving} variant="outline" onClick={(event) => { event.stopPropagation(); archiveRequest(item); }}><Archive size={14}/> Archivar</Button>}
-                </article>
-              );
-            })}
-            {!items.length && <div className="special-board-empty">Sin solicitudes</div>}
-          </div>
-        </section>;
-      })}
-    </div>}
+    </div> : activeTab === "editar" ? <div className="empty-state">Seleccione una solicitud de la lista para habilitar la edición.</div> : null}
 
     {finishModal && <div className="modal-backdrop" role="presentation">
       <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="finish-special-title">
@@ -596,6 +761,13 @@ export default function SolicitudesEspecialesPage({ actividades = [], setActivid
           <Button disabled={statusSaving} onClick={confirmFinish}>Finalizar solicitud</Button>
         </div>
       </div>
+    </div>}
+
+    {toast && <div key={toast.id} className={classNames("special-toast", toast.tone === "error" && "is-error")} role={toast.tone === "error" ? "alert" : "status"} aria-live={toast.tone === "error" ? "assertive" : "polite"}>
+      {toast.tone === "error" ? <CircleAlert size={16} aria-hidden="true"/> : <CircleCheck size={16} aria-hidden="true"/>}
+      <span>{toast.message}</span>
+      {toast.undo && <button type="button" className="special-toast-undo" onClick={toast.undo}>Deshacer</button>}
+      <button type="button" className="special-toast-close" onClick={() => setToast(null)} aria-label="Cerrar aviso"><X size={14}/></button>
     </div>}
   </div>;
 }

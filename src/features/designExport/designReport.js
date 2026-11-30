@@ -1,3 +1,5 @@
+import { attachPageBuyers, getPageBuyerIds, pageHasBuyer } from "../catalogDesign/pageBuyers.js";
+
 const keyById = (rows) => new Map(rows.map((row) => [row.id, row]));
 const stateLabel = (value) => String(value || "").replace(/_/g, " ");
 const normalize = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -34,9 +36,10 @@ export function buildDesignReport(data, catalogos = [], filters = {}, { fullAcce
   });
 
   const pagesByProject = new Map();
-  (data.pages || []).forEach((page) => {
+  const pages = data.pageBuyers === undefined ? (data.pages || []) : attachPageBuyers(data.pages || [], data.pageBuyers);
+  pages.forEach((page) => {
     if (filters.designer && page.disenador_id !== filters.designer) return;
-    if (filters.buyer && page.comprador_id !== filters.buyer) return;
+    if (filters.buyer && !pageHasBuyer(page, filters.buyer)) return;
     const list = pagesByProject.get(page.proyecto_id) || [];
     list.push(page);
     pagesByProject.set(page.proyecto_id, list);
@@ -95,6 +98,18 @@ export function buildDesignReport(data, catalogos = [], filters = {}, { fullAcce
   const designerName = (id) => users.get(id)?.nombre || users.get(id)?.email || (id ? "Usuario no disponible" : "Sin asignar");
   const buyerName = (id) => buyers.get(id)?.comprador || (id ? "Comprador no disponible" : "Sin asignar");
   const uniqueNames = (pages, field, label) => [...new Set(pages.map((page) => label(page[field])))].join(" | ");
+  // Una página puede tener varios compradores.
+  const pageBuyerNames = (page) => {
+    const ids = getPageBuyerIds(page);
+    return ids.length ? ids.map(buyerName).join(", ") : buyerName(null);
+  };
+  const uniqueBuyerNames = (pages) => {
+    const names = pages.flatMap((page) => {
+      const ids = getPageBuyerIds(page);
+      return ids.length ? ids.map(buyerName) : [buyerName(null)];
+    });
+    return [...new Set(names)].join(" | ");
+  };
 
   (data.projects || []).forEach((project) => {
     const catalogName = catalogs.get(String(project.catalogo_id))?.nombre || project.catalogo_id;
@@ -125,7 +140,7 @@ export function buildDesignReport(data, catalogos = [], filters = {}, { fullAcce
       count("lista_consolidar"),
       pages.length ? Math.round((approved / pages.length) * 100) : 0,
       uniqueNames(pages, "disenador_id", designerName),
-      uniqueNames(pages, "comprador_id", buyerName),
+      uniqueBuyerNames(pages),
       comments.length,
       open.length,
       comments.length - open.length,
@@ -154,7 +169,7 @@ export function buildDesignReport(data, catalogos = [], filters = {}, { fullAcce
         currentVersion,
         totalVersions,
         designerName(page.disenador_id),
-        buyerName(page.comprador_id),
+        pageBuyerNames(page),
         pageComments.length,
         pageOpen.length,
         pageComments.length - pageOpen.length,

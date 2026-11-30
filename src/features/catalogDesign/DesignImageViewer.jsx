@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ImageUp, History, RefreshCw, Layers } from "lucide-react";
 import { classNames } from "../../utils/common";
 import DesignAnnotationLayer from "./DesignAnnotationLayer";
+import DesignPdfCanvas from "./DesignPdfCanvas";
 import { PAGE_IMAGE_ACCEPT } from "./UploadConfirmModal";
 
 export default function DesignImageViewer({
@@ -22,6 +23,8 @@ export default function DesignImageViewer({
   handleStageDrop,
   selectedPage,
   selectedImageUrl,
+  activeImagePath = "",
+  isPdfArt = false,
   imageShellRef,
   beginAnnotation,
   moveAnnotation,
@@ -43,6 +46,10 @@ export default function DesignImageViewer({
   onSelectVersion,
   isImageLoading = false,
 }) {
+  // Con arte PDF las marcas se muestran cuando la página ya está dibujada (antes no hay dónde ubicarlas).
+  const [pdfReady, setPdfReady] = useState(false);
+  useEffect(() => { setPdfReady(false); }, [activeImagePath]);
+  const artReady = !isPdfArt || pdfReady;
   return (
     <div className="catalog-design-viewer-surface">
       {isHistoricalVersion && (
@@ -77,7 +84,7 @@ export default function DesignImageViewer({
         {isDraggingOverStage && (
           <div className="catalog-design-drop-overlay">
             <ImageUp size={48} />
-            <strong>Suelte la imagen aquí</strong>
+            <strong>Suelte el arte aquí</strong>
             <span>Podrá revisarla antes de cargarla como nueva versión de la página {selectedPage?.numero_pagina}</span>
           </div>
         )}
@@ -92,8 +99,18 @@ export default function DesignImageViewer({
               <Layers size={13} />
               <span>v{activeVersionNumber} {isHistoricalVersion ? "(Histórica)" : "(Vigente)"}</span>
             </div>
-            <img src={selectedImageUrl} alt={selectedPage?.titulo_pagina || "Página de catálogo"} draggable={false} />
-            {!annotationsHidden && <DesignAnnotationLayer
+            {isPdfArt ? (
+              <DesignPdfCanvas
+                url={selectedImageUrl}
+                sourceKey={activeImagePath}
+                alt={selectedPage?.titulo_pagina || "Página de catálogo"}
+                className="catalog-design-pdf-canvas"
+                onReadyChange={setPdfReady}
+              />
+            ) : (
+              <img src={selectedImageUrl} alt={selectedPage?.titulo_pagina || "Página de catálogo"} draggable={false} />
+            )}
+            {artReady && !annotationsHidden && <DesignAnnotationLayer
               annotationMode={annotationMode}
               beginAnnotation={beginAnnotation}
               moveAnnotation={moveAnnotation}
@@ -107,14 +124,14 @@ export default function DesignImageViewer({
               draftAnnotations={draftAnnotations}
               activeAnnotation={activeAnnotation}
             />}
-            {!annotationsHidden && hoveredAnnotation && hoveredAnnotationAnchor && (
+            {artReady && !annotationsHidden && hoveredAnnotation && hoveredAnnotationAnchor && (
               <div className="catalog-design-annotation-tooltip" style={{ left: `${hoveredAnnotationAnchor.x * 100}%`, top: `${hoveredAnnotationAnchor.y * 100}%` }}>
                 <strong>{hoveredAnnotation.commentIndex ? `#${hoveredAnnotation.commentIndex} ` : ""}{hoveredAnnotation.commentType || "comentario"} · {hoveredAnnotation.commentUser || "Usuario"}</strong>
                 <p>{hoveredAnnotation.commentText}</p>
                 {hoveredAnnotation.commentDate && <span>{hoveredAnnotation.commentDate}</span>}
               </div>
             )}
-            {annotationMode && <div className="catalog-design-drawing-hint">Arrastre sobre la imagen para señalar la corrección.</div>}
+            {annotationMode && <div className="catalog-design-drawing-hint">Arrastre sobre el arte para señalar la corrección.</div>}
             {viewerZoom > 100 && !annotationMode && (
               <div className="catalog-design-pan-hint">
                 <span>Arrastre para desplazarse · Ctrl + rueda para zoom · H para ver la página completa</span>
@@ -131,11 +148,11 @@ export default function DesignImageViewer({
           <div className="catalog-design-viewer-empty">
             <ImageUp size={36}/>
             <strong>{selectedPage ? "Página sin arte cargado" : "Seleccione una página"}</strong>
-            <span>{selectedPage ? (canUploadSelectedPage ? "Arrastre una imagen JPG o PNG (máx. 10 MB) aquí, o use Subir arte." : "El diseñador aún no ha cargado el arte de esta página.") : "Use la tira inferior o la tabla para elegir una página del proyecto."}</span>
+            <span>{selectedPage ? (canUploadSelectedPage ? "Arrastre una imagen JPG o PNG (máx. 10 MB) o un PDF (máx. 50 MB) aquí, o use Subir arte." : "El diseñador aún no ha cargado el arte de esta página.") : "Use la tira inferior o la tabla para elegir una página del proyecto."}</span>
             {canUploadSelectedPage && selectedPage && (
               <label className="btn btn-primary catalog-design-upload-cta">
-                <ImageUp size={16}/> Seleccionar imagen
-                <input type="file" accept={PAGE_IMAGE_ACCEPT} onChange={(e) => { uploadPageImage(selectedPage, e.target.files?.[0]); e.target.value = ""; }} style={{ display: "none" }} />
+                <ImageUp size={16}/> Seleccionar arte
+                <input type="file" className="catalog-design-file-input" accept={PAGE_IMAGE_ACCEPT} onChange={(e) => { uploadPageImage(selectedPage, e.target.files?.[0]); e.target.value = ""; }} />
               </label>
             )}
           </div>

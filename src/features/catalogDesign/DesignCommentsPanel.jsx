@@ -1,11 +1,14 @@
+import { hasMeaningfulText } from "./designReviewQueue";
 import React from "react";
-import { Plus, Save, XCircle, Check } from "lucide-react";
+import { pageHasBuyer } from "./pageBuyers";
+import { Plus, Save, XCircle, Check, ImageUp, MapPin, CircleCheck } from "lucide-react";
+import { PAGE_IMAGE_ACCEPT } from "./UploadConfirmModal";
 import { Button } from "../../components/ui";
 import { classNames } from "../../utils/common";
 import { COMMENT_CATEGORIES, CATEGORY_COLORS, ANNOTATION_COLOR, normalizeCommentAnnotations, getCommentStatus, getUserLabel, formatDate } from "./designPresentation";
 import CommentReplies from "./CommentReplies";
 
-export default function DesignCommentsPanel({
+function DesignCommentsPanel({
   selectedComments,
   pendingCommentsCount,
   resolvedCommentsCount,
@@ -44,9 +47,33 @@ export default function DesignCommentsPanel({
   activeVersionNumber = 1,
   currentPageVersions = [],
   currentVersionCommentsCount = 0,
+  canUploadSelectedPage = false,
+  uploadPageImage,
 }) {
+  // Cierre del ciclo del diseñador: todo resuelto en una hoja que está en ajustes.
+  const readyForNewVersion = Boolean(selectedPage) && canUploadSelectedPage && !canReviewSelectedPage
+    && selectedComments.length > 0 && pendingCommentsCount === 0
+    && ["ajustes", "rechazada"].includes(selectedPage.estado);
   return (
-    <div className="catalog-design-rail-content">
+    <div className="catalog-design-rail-content" role="tabpanel" id="design-rail-panel-comments" aria-labelledby="design-rail-tab-comments">
+      {readyForNewVersion && (
+        <div className="catalog-design-cycle-done" role="status">
+          <CircleCheck size={16} aria-hidden="true"/>
+          <div>
+            <strong>Todas las observaciones están resueltas</strong>
+            <span>Suba la nueva versión del arte para que el comprador la revise.</span>
+          </div>
+          <label className="btn btn-primary catalog-design-cycle-upload">
+            <ImageUp size={14} aria-hidden="true"/> Subir nueva versión
+            <input
+              type="file"
+              className="catalog-design-file-input"
+              accept={PAGE_IMAGE_ACCEPT}
+              onChange={(event) => { uploadPageImage?.(selectedPage, event.target.files?.[0]); event.target.value = ""; }}
+            />
+          </label>
+        </div>
+      )}
       <div className="catalog-design-comment-rail-head">
         <div>
           <strong>Checklist de Ajustes</strong>
@@ -145,12 +172,17 @@ export default function DesignCommentsPanel({
           />
           <div className="catalog-design-composer-actions">
             <Button variant="outline" onClick={resetReviewDraft}>Cancelar</Button>
-            <Button variant={canReviewSelectedPage ? "outline" : "default"} onClick={addComment} disabled={!commentText.trim()} title="Guardar la observación sin cambiar el estado de la página">
+            <Button variant={canReviewSelectedPage ? "outline" : "default"} onClick={addComment} disabled={!hasMeaningfulText(commentText)} title="Guardar la observación sin cambiar el estado de la página">
               <Save size={15}/> Guardar observación
             </Button>
             {canReviewSelectedPage && (
-              <Button className="btn-reject-sm" onClick={() => reviewPage("ajustes", "rechazo")} disabled={!commentText.trim()} title="Guardar la observación y enviar la página a ajustes">
-                <XCircle size={15}/> Solicitar ajustes
+              <Button
+                className="btn-reject-sm"
+                onClick={() => reviewPage("ajustes", "rechazo")}
+                disabled={!hasMeaningfulText(commentText)}
+                title={hasMeaningfulText(commentText) ? "Guardar la observación y enviar la página a ajustes" : "Escriba qué hay que corregir para enviar a ajustes"}
+              >
+                <XCircle size={15}/> Enviar a ajustes
               </Button>
             )}
           </div>
@@ -168,11 +200,10 @@ export default function DesignCommentsPanel({
           const catColor = CATEGORY_COLORS[comment.tipo] || ANNOTATION_COLOR;
           const categoryInfo = COMMENT_CATEGORIES.find((c) => c.id === comment.tipo);
           return (
-            <div
+            <article
               key={comment.id}
               id={`catalog-comment-${comment.id}`}
-              role="button"
-              tabIndex={0}
+              aria-label={`Observación ${commentNumber}, ${isResolved ? "resuelta" : "pendiente"}`}
               className={classNames(
                 "catalog-design-comment-item",
                 selected && "selected",
@@ -181,15 +212,7 @@ export default function DesignCommentsPanel({
               style={{ "--comment-accent": catColor }}
               onMouseEnter={() => setActiveCommentId(comment.id)}
               onMouseLeave={() => setActiveCommentId("")}
-              onFocus={() => setActiveCommentId(comment.id)}
-              onBlur={() => setActiveCommentId("")}
               onClick={() => highlightAndScrollComment(comment.id)}
-              onKeyDown={(event) => {
-                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                  event.preventDefault();
-                  highlightAndScrollComment(comment.id);
-                }
-              }}
             >
               <div className="catalog-design-comment-item-top">
                 {canUpdateCommentStatus && (
@@ -221,26 +244,34 @@ export default function DesignCommentsPanel({
                 <span className={classNames("catalog-design-comment-status", commentStatus)}>{isResolved ? "Resuelta" : "Pendiente"}</span>
               </div>
               <div className="catalog-design-comment-body-row">
-                <strong>{getUserLabel(userById[comment.usuario_id])}</strong>
                 <p className={isResolved ? "resolved-text" : ""}>{comment.comentario}</p>
+                <span className="catalog-design-comment-author">{userById[comment.usuario_id]?.nombre || getUserLabel(userById[comment.usuario_id])}</span>
               </div>
-              <div className="catalog-design-comment-item-foot">
-                {annotationCount > 0 && (
-                  <span className="catalog-design-comment-signal" style={{ color: catColor, borderColor: catColor }}>
-                    {annotationCount} señal{annotationCount === 1 ? "" : "es"} en la imagen
-                  </span>
-                )}
-              </div>
+              {annotationCount > 0 && (
+                <div className="catalog-design-comment-item-foot">
+                  <button
+                    type="button"
+                    className="catalog-design-comment-signal"
+                    style={{ color: catColor, borderColor: catColor }}
+                    onClick={(event) => { event.stopPropagation(); highlightAndScrollComment(comment.id); }}
+                    onFocus={() => setActiveCommentId(comment.id)}
+                    onBlur={() => setActiveCommentId("")}
+                    title="Resaltar la marca en el arte"
+                  >
+                    <MapPin size={12} aria-hidden="true"/> Ver en el arte ({annotationCount} señal{annotationCount === 1 ? "" : "es"})
+                  </button>
+                </div>
+              )}
               <CommentReplies
                 comment={comment}
                 connection={supabaseConnection}
-                canReply={Boolean(isAdminOrMark || (isDesigner && selectedPage?.disenador_id === currentUserId) || (isBuyer && selectedPage?.comprador_id === currentBuyerId))}
+                canReply={Boolean(isAdminOrMark || (isDesigner && selectedPage?.disenador_id === currentUserId) || (isBuyer && pageHasBuyer(selectedPage, currentBuyerId)))}
                 userById={userById}
                 getUserLabel={getUserLabel}
                 formatDate={formatDate}
                 onSaved={() => runAction("Actualizando respuestas...", async () => {}, "Respuesta guardada.", designEvent(selectedPage, "comment", { commentId: comment.id }))}
               />
-            </div>
+            </article>
           );
         })}
         {!filteredSelectedComments.length && !isDraftingComment && (
@@ -257,3 +288,5 @@ export default function DesignCommentsPanel({
     </div>
   );
 }
+
+export default React.memo(DesignCommentsPanel);

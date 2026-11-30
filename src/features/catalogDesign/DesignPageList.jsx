@@ -1,11 +1,14 @@
 import React, { useState } from "react";
-import { LayoutGrid, List, ChevronLeft, ChevronRight, ImageUp, MessageSquare, Eye } from "lucide-react";
+import { LayoutGrid, List, ChevronLeft, ChevronRight, ImageUp, MessageSquare, Eye, FileText } from "lucide-react";
 import { Button } from "../../components/ui";
 import { classNames } from "../../utils/common";
 import { PAGE_IMAGE_ACCEPT } from "./UploadConfirmModal";
+import { isPdfPath } from "../../services/supabase/catalogDesign";
+import DesignBuyerPicker from "./DesignBuyerPicker";
+import { getBuyerNames } from "./pageBuyers";
 import { StateBadge, PAGE_STATES, getUserLabel, getBuyerLabel, formatDate, getPageStateLabel } from "./designPresentation";
 
-export default function DesignPageList({
+function DesignPageList({
   visiblePages,
   pageViewMode,
   setPageViewMode,
@@ -20,12 +23,19 @@ export default function DesignPageList({
   currentUserId,
   selectViewerPage,
   uploadPageImage,
+  onBulkFiles = null,
   canManage,
   updatePageField,
+  updatePageBuyers,
+  multiBuyerReady = false,
   designerOptions,
   userById,
   buyers,
-  buyerById
+  buyerById,
+  attentionOnly = false,
+  attentionCount = 0,
+  attentionLabel = "Por atender",
+  onToggleAttention = null,
 }) {
   const [dragOverPageId, setDragOverPageId] = useState("");
   return (
@@ -39,6 +49,17 @@ export default function DesignPageList({
             : "Vista tabular tradicional para auditoría de fechas y asignación rápida."}
         </span>
       </div>
+      {onToggleAttention && (
+        <button
+          type="button"
+          className={classNames("catalog-design-attention-chip", attentionOnly && "active", attentionCount > 0 && "has-items")}
+          aria-pressed={attentionOnly}
+          onClick={onToggleAttention}
+          title={attentionOnly ? "Mostrar todas las hojas" : `Mostrar solo las hojas que esperan su acción`}
+        >
+          {attentionLabel} <span>{attentionCount}</span>
+        </button>
+      )}
       <div className="catalog-design-view-mode-toggle" role="tablist" aria-label="Modo de visualización de páginas">
         <button
           type="button"
@@ -110,7 +131,13 @@ export default function DesignPageList({
                   if (!canUploadPage) return;
                   e.preventDefault();
                   e.stopPropagation();
-                  const file = e.dataTransfer?.files?.[0];
+                  const files = e.dataTransfer?.files;
+                  // Varios archivos: carga masiva (la página sale del nombre de cada archivo).
+                  if (files?.length > 1 && onBulkFiles) {
+                    onBulkFiles(files);
+                    return;
+                  }
+                  const file = files?.[0];
                   if (file) uploadPageImage(page, file);
                 }}
                 role="button"
@@ -133,6 +160,11 @@ export default function DesignPageList({
                 <div className="catalog-design-filmstrip-card-preview">
                   {imageUrl ? (
                     <img src={imageUrl} alt={`Pág. ${page.numero_pagina}`} loading="lazy" draggable={false} />
+                  ) : isPdfPath(page.archivo_path) ? (
+                    <div className="catalog-design-filmstrip-empty is-pdf">
+                      <FileText size={22} />
+                      <span>PDF</span>
+                    </div>
                   ) : (
                     <div className="catalog-design-filmstrip-empty">
                       <ImageUp size={22} />
@@ -161,12 +193,14 @@ export default function DesignPageList({
                   {canUploadPage && (
                     <label
                       className="btn btn-outline catalog-design-filmstrip-upload-btn"
-                      title="Subir o actualizar imagen de esta página"
+                      title="Subir o actualizar el arte de esta página (JPG, PNG o PDF)"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <ImageUp size={12} /> Subir
                       <input
                         type="file"
+                        className="catalog-design-file-input"
+                        aria-label={`Subir arte de la página ${page.numero_pagina}`}
                         accept={PAGE_IMAGE_ACCEPT}
                         onChange={(event) => {
                           uploadPageImage(page, event.target.files?.[0]);
@@ -235,6 +269,8 @@ export default function DesignPageList({
                       >
                         <img src={imageUrl} alt={`Página ${page.numero_pagina}`} />
                       </button>
+                    ) : isPdfPath(page.archivo_path) ? (
+                      <span className="catalog-design-no-thumb"><FileText size={13} aria-hidden="true"/> PDF</span>
                     ) : (
                       <span className="catalog-design-no-thumb">Sin imagen</span>
                     )}
@@ -267,18 +303,17 @@ export default function DesignPageList({
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     {canManage ? (
-                      <select
-                        className="catalog-design-table-select"
-                        value={page.comprador_id || ""}
-                        onChange={(event) => updatePageField(page, "comprador_id", event.target.value || null)}
-                      >
-                        <option value="">Sin asignar</option>
-                        {buyers.map((buyer) => (
-                          <option key={buyer.id} value={buyer.id}>{buyer.comprador}</option>
-                        ))}
-                      </select>
+                      <DesignBuyerPicker
+                        page={page}
+                        buyers={buyers}
+                        buyerById={buyerById}
+                        multiBuyerReady={multiBuyerReady}
+                        onChange={(buyerIds) => updatePageBuyers(page, buyerIds)}
+                      />
                     ) : (
-                      <span className="catalog-design-table-user">{getBuyerLabel(buyerById[page.comprador_id])}</span>
+                      <span className="catalog-design-table-user">
+                        {(page.comprador_ids || []).length > 1 ? getBuyerNames(page, buyerById) : getBuyerLabel(buyerById[page.comprador_id])}
+                      </span>
                     )}
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
@@ -309,10 +344,12 @@ export default function DesignPageList({
                   <td onClick={(e) => e.stopPropagation()}>
                     <div className="catalog-design-actions">
                       {canUploadPage && (
-                        <label className="btn btn-outline catalog-design-file-btn" title="Subir nueva imagen">
+                        <label className="btn btn-outline catalog-design-file-btn" title="Subir nuevo arte (JPG, PNG o PDF)">
                           <ImageUp size={15}/> Subir
                           <input
                             type="file"
+                            className="catalog-design-file-input"
+                            aria-label={`Subir arte de la página ${page.numero_pagina}`}
                             accept={PAGE_IMAGE_ACCEPT}
                             onChange={(event) => {
                               uploadPageImage(page, event.target.files?.[0]);
@@ -341,3 +378,5 @@ export default function DesignPageList({
     </>
   );
 }
+
+export default React.memo(DesignPageList);

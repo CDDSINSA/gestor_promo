@@ -45,3 +45,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Casilla "Incluir anulados" junto a Exportar (nov-2026) */
+.consolidado-check {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9rem;
+  color: #334155;
+  background: #ffffff;
+  font-size: 0.875rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.consolidado-check input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--avance-done, #006b3f);
+  cursor: pointer;
+}
+
+.consolidado-check:focus-within {
+  outline: 2px solid var(--avance-focus, #007a94);
+  outline-offset: 2px;
+}

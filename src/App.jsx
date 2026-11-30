@@ -716,6 +716,7 @@ export default function PromoMVP() {
   const {
     executePendingSaveAction,
     onSaveSupabase, onRequestSaveSupabase, onRequestSaveSupabaseSettings, onRequestSaveCatalogSettings,
+    onSaveAvance,
     reloadAfterPromotionConflict, keepLocalPromotionConflict, discardLocalPromotionConflict,
   } = useCatalogSync({
     dataState, config, catalogos, compradores, supabaseSettings, supabaseConnection,
@@ -857,8 +858,9 @@ export default function PromoMVP() {
       : getPendingCampaignIds(moduleScopeIds, loadedCampaignIdsRef.current).length === 0);
 
   return <AuthProvider value={authValue}><SkuLookupContext.Provider value={ensureSkuMasterLoaded}><AiresWeightsContext.Provider value={loadAiresCostWeights}><div className="app">
+    <a className="skip-link" href="#contenido-principal">Saltar al contenido</a>
     <AppShell active={active} setActive={navigate} currentUser={currentUser} currentRole={currentRole} onLogout={onLogout}/>
-    <main>
+    <main id="contenido-principal" tabIndex={-1}>
       <div className="top-status-bar">
         <DatabaseStatus
           connected={supabaseConnectionReady}
@@ -883,7 +885,14 @@ export default function PromoMVP() {
           onLoadMore={liveNotifications.loadMore}
           onOpenItem={(notification) => {
             void liveNotifications.markRead(notification.id);
-            if (notification.urlModulo) navigate(notification.urlModulo);
+            // Aviso de avance: abre Gestión de Avances del catálogo del aviso.
+            const avanceCatalogoId = notification.urlModulo === "avances" ? notification.metadata?.catalogoId : "";
+            const avanceCatalogo = avanceCatalogoId
+              ? catalogos.find((item) => (item.id || item.catalogo_id) === avanceCatalogoId)
+              : null;
+            if (avanceCatalogo) openAvances(avanceCatalogo);
+            else if (notification.urlModulo === "avances") navigate("home");
+            else if (notification.urlModulo) navigate(notification.urlModulo);
             liveNotifications.setIsOpen(false);
           }}
         />
@@ -927,7 +936,7 @@ export default function PromoMVP() {
         }}
         actions={{
           onLoadExcel, onSaveExcel: onSaveExcelSafe, fileInputRef, onLoadSupabase,
-          onRequestSaveSupabase, onSaveSupabase, refreshPromotionScopeFromSupabase,
+          onRequestSaveSupabase, onSaveSupabase, onSaveAvance, refreshPromotionScopeFromSupabase,
           onRequestSaveSupabaseSettings, onRequestSaveCatalogSettings, onDeleteCatalogo,
           onTestSupabaseConnection, onValidateSupabaseSession, resolveSpecialActivityIds,
           ensureCampaignsLoaded: ensureCampaignsLoadedStable

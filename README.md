@@ -21,7 +21,7 @@ Actualizado: 2026-10-12.
 | Tamaño de página en lecturas | 1000 filas (`SELECT_PAGE_SIZE`) | `src/services/supabase/config.js` |
 | Tiempo máximo por petición | 45 s (`REQUEST_TIMEOUT_MS`) | `src/services/supabase/config.js` |
 | Lote de escritura REST | 500 filas | `src/services/supabase/http.js` |
-| Buckets de Storage | `sns_app_promo` (trabajo), `catalogo_final` (PDF final), ambos privados | `src/services/supabase/catalogDesign.js` |
+| Buckets de Storage | `sns_app_promo` (trabajo: arte JPG/PNG hasta 10 MB o PDF hasta 50 MB; del PDF se guarda además `<uuid>.png` como miniatura), `catalogo_final` (PDF final, hasta 80 MB), ambos privados | `src/services/supabase/catalogDesign.js` |
 | Claves de `localStorage` | `sinsaPromo.supabaseConnection`, `sinsaPromo.appSession`, `sinsaPromo.notificationSound` | `config.js`, `useNotificationSound.js` |
 | Pruebas | `node:test`, archivos `tests/*.test.mjs` | `tests/` |
 
@@ -78,7 +78,7 @@ Identificadores definidos en `src/constants/ui.js` y `MODULE_PERMISSIONS`.
 
 | Id | Módulo | Acceso desde | Permiso |
 | --- | --- | --- | --- |
-| `home` | Inicio para todos los roles: saludo con texto por rol y tarjetas de los módulos permitidos. Admin y Comprador ven además las tarjetas de procesos (Fidelización, Campañas, Solicitudes especiales), con los demás módulos como accesos directos debajo | Menú | `view:home` |
+| `home` | Inicio para todos los roles: saludo con texto por rol y tarjetas de los módulos permitidos. Admin y Comprador ven además las tarjetas de procesos (Fidelización, Campañas, Solicitudes especiales), con los demás módulos como accesos directos debajo. El Jefe de Mercadeo (`view:process_tiles`) ve Campañas y Solicitudes especiales solo para consultar | Menú | `view:home` |
 | `fidelizacion` | Fidelización: canasto, solicitudes, conciliación ORCE y resumen | Menú | `view:fidelizacion` |
 | `promos` | Promociones: grilla tipo Excel, pegado masivo y validación | Menú | `view:promos` |
 | `consulta` | Consulta SKU | Menú | `view:consulta` |
@@ -86,12 +86,12 @@ Identificadores definidos en `src/constants/ui.js` y `MODULE_PERMISSIONS`.
 | `especial` | Promoción especial (fuera del catálogo regular) | Inicio / Solicitudes | `create:promocion_especial` |
 | `seguimiento` | Seguimiento tipo Gantt | Menú | `view:seguimiento` |
 | `avances` | Gestión de avances por catálogo, comprador y división | Inicio | `view:avances` |
-| `catalogDesign` | Diseño de Catálogos: visor, anotaciones, observaciones, versiones | Menú | `view:catalog_design` |
+| `catalogDesign` | Diseño de Catálogos: visor, anotaciones, observaciones, versiones; arte JPG, PNG o PDF; carga masiva por nombre de archivo; PDF consolidado con el estado de cada hoja | Menú | `view:catalog_design` |
 | `logs` | Logs de auditoría legibles (módulo, actividad, SKU, qué pasó y detalle antes/después), paginados (25/50/100) | Menú | `view:logs` |
 | `consolidado` | Consolidado y comentarios de Mercadeo | Menú | `view:consolidado` |
 | `margenes` | Monitoreo de márgenes por grupo de oferta (catálogos y especiales), semáforo y export XLSX | Menú | `view:margenes` (export: `export:margenes`) |
 | `export` | Exportaciones Pricing, Mercadeo, Planimetría, Consolidado y seguimiento de diseños | Menú | `view:exports` |
-| `ajustes` | Catálogos base, compradores, maestro SKU, difusión y parámetros de márgenes | Menú | `manage:settings` |
+| `ajustes` | Catálogos base, compradores, maestro SKU, difusión y parámetros de márgenes. Con `view:settings` se entra a General y Catálogos; Compradores y Maestro de SKU exigen `manage:settings`; Notificaciones, Difusión y Márgenes son solo del Administrador | Menú | `view:settings` |
 
 Notas de Consolidado: la exportación XLSX agrega la columna `Fecha de modificación` (hora de Nicaragua, `dd/mm/yyyy hh:mm`), resalta en amarillo las promociones modificadas (versión > 1, o fecha de modificación posterior a la creación) y en rojo las anuladas. Respeta los filtros seleccionados y no altera otras exportaciones.
 
@@ -104,13 +104,16 @@ Fuente: `src/constants/permissions.js`. El frontend solo oculta o muestra; la se
 | `ADMIN` | Administrador | Todos | Todas, excepto `manage:fidelizacion` (crear solicitudes). En Supabase puede consultar, cambiar estado y conciliar ORCE. |
 | `BUYER` | Comprador | Inicio, Fidelización, Promociones, Consulta SKU, Solicitudes, Promoción especial, Seguimiento, Avances, Diseño, Consolidado, Exportar | Edita promociones y avances; comenta en Consolidado; revisa páginas de Diseño; opera Fidelización de su alcance. Requiere `buyer_id`. |
 | `MARK` | Marketing | Inicio, Diseño, Seguimiento, Consolidado, Exportar | Gestiona proyectos de Diseño, sube y revisa páginas, comenta en Consolidado. |
+| `JEFE_MERC` | Jefe de Mercadeo | Inicio (baldosas de Campañas y Solicitudes especiales, solo consulta), Ajustes (General y Catálogos), Seguimiento, Diseño, Consolidado | Lo mismo que Marketing en Diseño y Consolidado. Crea y edita catálogos en Ajustes. No entra a Promociones ni a Solicitudes. |
 | `OPER` | Ejecutor (Pricing / Planimetría) | Inicio, Fidelización, Consulta SKU, Solicitudes, Seguimiento, Consolidado (consulta y exportación XLSX, sin comentar), Exportar | Cambia estado de solicitudes y finaliza solicitudes de Fidelización. |
 | `AUD` | Auditor | Inicio, Seguimiento, Logs | Solo consulta. |
 | `DISENADOR` | Diseñador | Inicio, Diseño, Seguimiento | Sube páginas de catálogo. |
 
-Solicitudes especiales (incluida Fidelización): Admin y Ejecutor ven todas; el Comprador solo las suyas o las de su alcance; Marketing, Auditor y Diseñador no las ven, tampoco en Consolidado. Lo aplica RLS con `docs/supabase_g_comercial_especiales_visibilidad.sql`.
+Solicitudes especiales (incluida Fidelización): Admin y Ejecutor ven todas; el Comprador solo las suyas o las de su alcance; Marketing, Auditor y Diseñador no las ven, tampoco en Consolidado. Lo aplica RLS con `docs/supabase_g_comercial_especiales_visibilidad.sql`. El Jefe de Mercadeo ve solo el encabezado de las solicitudes especiales (sin Fidelización) en las baldosas de Inicio; no ve sus líneas ni comentarios, tampoco en Consolidado ni Seguimiento.
 
-Alias aceptados al normalizar el rol: `COMPRADOR`/`COMP` → `BUYER`; `MERCADEO`/`MARKETING` → `MARK`; `PRICING`/`PRICE`/`PLANIMETRIA`/`EJECUTOR` → `OPER`; `AUDITOR`/`AUT` → `AUD`; `CDD`/`DISEÑADOR` → `DISENADOR`. En la base, la restricción de `usuarios_app.rol` solo admite los seis valores canónicos.
+Jefe de Mercadeo (`docs/supabase_g_comercial_rol_jefe_merc.sql`): en la base cuenta como `MARK` (`current_user_role()` devuelve `MARK`; `is_jefe_merc()` identifica el rol real), recibe los avisos dirigidos al rol Marketing y guarda los catálogos de Ajustes con la RPC `guardar_catalogos_ajustes`. En el frontend, `isMarketingRole()` agrupa a ambos roles.
+
+Alias aceptados al normalizar el rol: `COMPRADOR`/`COMP` → `BUYER`; `MERCADEO`/`MARKETING` → `MARK`; `PRICING`/`PRICE`/`PLANIMETRIA`/`EJECUTOR` → `OPER`; `AUDITOR`/`AUT` → `AUD`; `CDD`/`DISEÑADOR` → `DISENADOR`; `JEFE_MERCADEO` → `JEFE_MERC`. En la base, la restricción de `usuarios_app.rol` solo admite los siete valores canónicos.
 
 ## Arquitectura del frontend
 
@@ -176,7 +179,7 @@ Tablas:
 
 - Núcleo: `usuarios_app`, `compradores`, `configuracion`, `campanas`, `segmentos_clientes`, `promociones`, `promociones_detalle`, `comentarios`, `logs`, `notificaciones`, `save_operations`.
 - Operación: `responsables_solicitudes`, `jerarquia_categorias`, `avances_catalogo`, `sku_master`, `notificaciones_envivo`, `catalogo_eventos_programados`.
-- Diseño: `catalogo_proyecto_diseno`, `catalogo_paginas_diseno`, `catalogo_pagina_comentarios`, `catalogo_pagina_respuestas`, `catalogo_pagina_versiones`, `catalogo_diseno_operaciones`, `catalogo_consolidado_final`.
+- Diseño: `catalogo_proyecto_diseno`, `catalogo_paginas_diseno`, `catalogo_pagina_comentarios`, `catalogo_pagina_respuestas`, `catalogo_pagina_versiones`, `catalogo_pagina_compradores` (varios compradores por página y la revisión de cada uno), `catalogo_diseno_operaciones`, `catalogo_consolidado_final`.
 - Fidelización: `canasto_fidelizacion`, `fidelizacion_solicitudes_detalle`, `fidelizacion_orce_importaciones`, `fidelizacion_orce_historial`.
 - Clasificación ABC: `sku_clasificacion_abc` y `clasificacion_abc_catalogo`; vista `sku_master_abc` (maestro con clasificación, por defecto 8 Nuevo).
 - Márgenes: `sku_costos` (costo por SKU, se carga con el maestro) y `promociones_costo` (costo guardado por línea de promoción). Sin acceso REST; solo por RPC. Parámetros `TASA_CAMBIO_USD` y `MARGEN_SEMAFORO` en `configuracion`.
@@ -191,7 +194,7 @@ RPC que llama el frontend:
 | Guardado | `save_catalog_transactional` |
 | Notificaciones | `create_live_notification`, `send_admin_broadcast`, `get_notification_routing`, `set_notification_subscriptions`, `save_notification_group`, `delete_notification_group` (Ajustes > Notificaciones, solo ADMIN) |
 | Maestro SKU | `get_sku_master_summary`, `clear_sku_master`, `insert_sku_master_batch`, `cargar_clasificacion_abc_lote`, `aplicar_clasificacion_abc`, `get_clasificacion_abc_resumen` |
-| Diseño | `save_catalog_design_project`, `review_catalog_design_page`, `register_catalog_design_version`, `catalog_design_user_directory` (opcional: nombres de diseñadores y autores para compradores y diseñadores) |
+| Diseño | `save_catalog_design_project`, `review_catalog_design_page`, `set_catalog_design_page_buyers`, `register_catalog_design_version`, `catalog_design_user_directory` (opcional: nombres de diseñadores y autores para compradores y diseñadores) |
 | Fidelización | `crear_solicitud_fidelizacion`, `finalizar_solicitud_fidelizacion`, `conciliar_fidelizacion_orce` |
 | Logs | `consultar_logs` (ADMIN y AUD): logs paginados con actividad, SKU y descripción. Si no está instalada, la app lee la tabla `logs` directamente. |
 | Márgenes | `consultar_margenes_promociones` (ADMIN, OPER y BUYER de su alcance), `completar_costos_promociones` (ADMIN, al final de la carga del maestro) |

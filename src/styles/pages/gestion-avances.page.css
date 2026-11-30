@@ -1,100 +1,1048 @@
 /* Estilos cargados solo con: GestionAvancesPage.
-   Generado al separar el CSS global por página (oct-2026). Mantener aquí solo
-   reglas cuyas clases se usan exclusivamente en esas páginas. */
+   Vista compacta (nov-2026): resumen + matriz comprador × división.
+   Colores: tokens --avance-* en base/variables.css. */
 
-/* --- desde pages/gestion-avances.css --- */
-.avance-division-list {
-  display: grid;
-  gap: 0.7rem;
-  max-height: 42rem;
-  overflow: auto;
-  padding-right: 0.2rem;
-}
-
-.avance-division-card {
+.avance-page {
   display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.85rem;
-  border: 1px solid #e2e8f0;
-  border-left: 4px solid #f59e0b;
-  border-radius: 0.9rem;
-  color: #334155;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  flex-direction: column;
+  gap: 0.875rem;
 }
 
-.avance-division-card div > span {
-  margin-top: 0.15rem;
-  color: #64748b;
+.avance-page .page-header-toolbar {
+  margin-bottom: 0;
+}
+
+.avance-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+  margin: -1px;
+}
+
+/* --- Resumen --- */
+.avance-summary {
+  display: grid;
+  grid-template-columns: minmax(18rem, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.875rem 1.125rem;
+}
+
+.avance-summary.card > div {
+  min-width: 0;
+  padding: 0;
+}
+
+.avance-summary-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.avance-summary-label > strong {
+  color: var(--color-ink);
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.avance-summary-label > span {
+  color: var(--sinsa-muted);
+  font-size: 0.85rem;
+}
+
+.avance-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  color: var(--avance-text);
+  background: var(--avance-idle-soft);
+  font-size: 0.78rem;
+}
+
+.avance-deadline strong {
+  font-weight: var(--weight-strong);
+}
+
+.avance-deadline.is-soon {
+  color: var(--avance-progress);
+  background: var(--avance-progress-soft);
+}
+
+.avance-deadline.is-urgent {
+  color: var(--avance-danger);
+  background: var(--color-danger-soft);
+}
+
+.avance-summary-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  row-gap: 0.15rem;
+  margin: 0.5rem 0 0;
+  color: var(--sinsa-muted);
+  font-size: 0.78rem;
+}
+
+.avance-summary-note span {
+  white-space: nowrap;
+}
+
+.avance-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--avance-track);
+}
+
+.avance-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--avance-done);
+  transition: width 0.3s ease;
+}
+
+.avance-bar.is-small {
+  width: 3rem;
+  height: 0.375rem;
+  flex: 0 0 auto;
+}
+
+/* Filtros por estado: control segmentado */
+.avance-stage-filters {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.avance-stage-filter {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--avance-line);
+  border-radius: 0.5rem;
+  color: var(--avance-text);
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.avance-stage-filter strong {
+  font-size: 0.95rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.avance-stage-filter:hover {
+  background: var(--avance-row-hover);
+}
+
+.avance-stage-filter.is-active {
+  border-color: var(--avance-done);
+  color: var(--avance-done);
+  background: var(--avance-done-soft);
+}
+
+.avance-stage-filter.is-listo strong { color: var(--avance-done); }
+.avance-stage-filter.is-en_carga strong { color: var(--avance-progress); }
+.avance-stage-filter.is-sin_iniciar strong { color: var(--avance-idle); }
+
+/* --- Requieren atención --- */
+.avance-attention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--avance-line);
+  border-left: 3px solid var(--avance-progress-accent);
+  border-radius: 0.75rem;
+  color: var(--avance-text);
+  background: #ffffff;
+  font-size: 0.8rem;
+}
+
+.avance-attention > strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.avance-attention ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avance-attention button {
+  padding: 0;
+  border: 0;
+  color: var(--avance-done);
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.avance-attention span {
+  color: var(--sinsa-muted);
+}
+
+/* --- Tablero --- */
+.avance-board {
+  display: flex;
+  flex-direction: column;
+}
+
+.avance-board.card > .avance-matrix-wrap,
+.avance-board.card > .avance-cards {
+  padding: 0;
+}
+
+.avance-board.card > .avance-board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--avance-line);
+}
+
+.avance-search {
+  display: flex;
+  min-width: 14rem;
+  flex: 0 1 20rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--avance-line);
+  border-radius: 0.5rem;
+  color: var(--sinsa-muted);
+  background: #ffffff;
+}
+
+.avance-search input {
+  width: 100%;
+  min-height: 2.25rem;
+  border: 0;
+  outline: 0;
+  color: var(--color-ink);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.avance-search:focus-within {
+  border-color: var(--avance-focus);
+  box-shadow: 0 0 0 1px var(--avance-focus);
+}
+
+.avance-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--sinsa-muted);
   font-size: 0.75rem;
 }
 
-.avance-division-card .avance-card-status {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.4rem;
+.avance-sort select {
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--avance-line);
+  border-radius: 0.5rem;
+  color: var(--color-ink);
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.85rem;
 }
 
-.avance-detail-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid #dbe7e1;
-  border-radius: 1rem;
-  background:
-    linear-gradient(135deg, rgba(232, 245, 238, 0.95), rgba(255, 255, 255, 0.95)),
-    #ffffff;
-}
-
-.avance-detail-hero h2,
-.avance-detail-hero p {
-  margin: 0;
-}
-
-.avance-detail-hero div > span {
+.avance-reorder {
   display: inline-flex;
+  min-height: 2.25rem;
   align-items: center;
-  gap: 0.4rem;
-  color: #006b3f;
-  font-size: 0.78rem;
+  gap: 0.35rem;
+  padding: 0 0.7rem;
+  border: 1px dashed var(--avance-idle-border);
+  border-radius: 0.5rem;
+  color: var(--avance-text);
+  background: var(--avance-idle-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.avance-copy {
+  position: relative;
+  margin-left: auto;
+}
+
+.avance-copy .btn {
+  min-height: 2.25rem;
+  border-radius: 0.5rem;
+}
+
+.avance-copy-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  width: 19rem;
+  padding: 0.35rem;
+  border: 1px solid var(--avance-line);
+  border-radius: 0.75rem;
+  background: var(--design-popover-bg, #ffffff);
+  box-shadow: var(--design-popover-shadow);
+}
+
+.avance-copy-menu button {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--color-ink);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.avance-copy-menu button:hover:not(:disabled),
+.avance-copy-menu button:focus-visible {
+  background: var(--avance-row-hover);
+}
+
+.avance-copy-menu button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.avance-copy-menu strong {
+  font-size: 0.85rem;
   font-weight: var(--weight-medium);
 }
 
-.avance-buyer-list {
-  display: grid;
-  gap: 0.75rem;
+.avance-copy-menu small {
+  color: var(--sinsa-muted);
+  font-size: 0.75rem;
 }
 
-.avance-buyer-row {
+/* --- Matriz --- */
+.avance-matrix-wrap {
+  max-height: min(70vh, 48rem);
+  overflow: auto;
+}
+
+.avance-matrix {
+  width: 100%;
+  min-width: 0; /* anula el min-width global de tablas */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84rem;
+}
+
+.avance-matrix th,
+.avance-matrix td {
+  padding: 0.4rem 0.5rem;
+  border-top: 0;
+  border-bottom: 1px solid var(--avance-line);
+  vertical-align: middle;
+}
+
+/* Anula zebra y hover verde globales: el color lo llevan los chips */
+.avance-matrix tbody tr,
+.avance-matrix tbody tr:nth-child(odd),
+.avance-matrix tbody tr:hover {
+  background: #ffffff !important;
+}
+
+.avance-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 2.75rem;
+  color: var(--avance-text);
+  background: var(--avance-idle-soft);
+  font-size: 0.75rem;
+  line-height: 1.15;
+  font-weight: var(--weight-strong);
+  text-align: center;
+  vertical-align: bottom;
+}
+
+.avance-matrix thead .avance-col-division {
+  min-width: 5.25rem;
+  max-width: 7rem;
+  white-space: normal;
+}
+
+.avance-col-division span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+}
+
+.avance-matrix .avance-col-buyer {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 12rem;
+  background: #ffffff;
+  text-align: left;
+  box-shadow: 1px 0 0 var(--avance-line);
+}
+
+.avance-matrix thead .avance-col-buyer {
+  z-index: 3;
+  background: var(--avance-idle-soft);
+}
+
+.avance-row > td,
+.avance-row > th {
+  transition: background 0.12s ease;
+}
+
+.avance-row:hover > td,
+.avance-row:hover > th,
+.avance-row.is-expanded > td,
+.avance-row.is-expanded > th {
+  background: var(--avance-row-hover);
+}
+
+.avance-row.is-expanded > td,
+.avance-row.is-expanded > th {
+  border-bottom-color: transparent;
+}
+
+.avance-row.is-stale > * {
+  opacity: 0.6;
+}
+
+.avance-expand {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.15rem 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.avance-expand svg {
+  flex: 0 0 auto;
+  color: var(--sinsa-muted);
+}
+
+.avance-expand strong,
+.avance-expand small {
+  display: block;
+}
+
+.avance-expand strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.avance-expand small {
+  max-width: 14rem;
+  overflow: hidden;
+  color: var(--sinsa-muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avance-expand .avance-stale-note {
+  color: var(--avance-progress);
+}
+
+.avance-expand:focus-visible,
+.avance-chip:focus-visible,
+.avance-stage-filter:focus-visible,
+.avance-attention button:focus-visible,
+.avance-reorder:focus-visible,
+.avance-icon-btn:focus-visible,
+.avance-toast button:focus-visible {
+  outline: 2px solid var(--avance-focus);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+
+.avance-col-progress {
+  width: 6.25rem;
+}
+
+.avance-matrix thead .avance-col-progress {
+  text-align: left;
+}
+
+.avance-mini {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 1rem;
+  gap: 0.45rem;
+}
+
+.avance-fraction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--avance-text);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.avance-mini.is-listo .avance-fraction {
+  color: var(--avance-done);
+  font-weight: var(--weight-strong);
+}
+
+.avance-mini.is-sin_iniciar .avance-fraction {
+  color: var(--avance-idle);
+}
+
+.avance-col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.avance-matrix thead .avance-col-num {
+  text-align: right;
+}
+
+.avance-cell {
+  text-align: center;
+}
+
+.avance-cell.is-na {
+  color: var(--avance-na);
+}
+
+/* Chip de división: ícono + número en columnas fijas para que las cifras alineen */
+.avance-chip {
+  display: inline-flex;
+  width: 3.5rem;
+  min-height: 1.625rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.avance-chip-inner {
+  display: inline-grid;
+  width: 100%;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  column-gap: 0.2rem;
+}
+
+.avance-chip-icon {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.avance-chip-value {
+  text-align: right;
+}
+
+button.avance-chip {
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+button.avance-chip:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--avance-idle-border);
+}
+
+button.avance-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.avance-chip.is-terminado {
+  color: var(--avance-done-fg);
+  background: var(--avance-done);
+  border-color: var(--avance-done);
+}
+
+.avance-chip.is-terminado_vacio {
+  color: var(--avance-empty-fg);
+  background: var(--avance-empty-bg);
+  border-color: var(--avance-idle-border);
+}
+
+.avance-chip.is-en_carga {
+  color: var(--color-ink);
+  background: #ffffff;
+  border-color: var(--avance-idle-border);
+  box-shadow: inset 3px 0 0 var(--avance-progress-accent);
+}
+
+button.avance-chip.is-en_carga:hover:not(:disabled) {
+  box-shadow: inset 3px 0 0 var(--avance-progress-accent), 0 0 0 2px var(--avance-idle-border);
+}
+
+.avance-chip.is-sin_carga {
+  color: var(--avance-idle);
+  background: transparent;
+  border-color: var(--avance-na);
+  border-style: dashed;
+}
+
+.avance-chip.is-saving {
+  cursor: progress;
+}
+
+.avance-spinner {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: avance-spin 0.7s linear infinite;
+}
+
+@keyframes avance-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Pie: totales del catálogo (corte tipo Excel) */
+.avance-matrix tfoot th,
+.avance-matrix tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 2px solid var(--avance-idle-border);
+  border-bottom: 0;
+  background: var(--avance-idle-soft);
+  color: var(--avance-text);
+  font-size: 0.78rem;
+  font-weight: var(--weight-strong);
+}
+
+.avance-matrix tfoot .avance-col-buyer {
+  z-index: 2;
+  background: var(--avance-idle-soft);
+}
+
+.avance-matrix tfoot .avance-fraction {
+  font-weight: var(--weight-strong);
+}
+
+.avance-matrix tfoot .is-complete .avance-fraction {
+  color: var(--avance-done);
+}
+
+.avance-matrix tfoot .avance-col-num strong {
+  color: var(--color-ink);
+}
+
+/* Detalle desplegable */
+.avance-detail-row > td {
+  padding: 0 0.6rem 0.75rem 2.25rem;
+  background: var(--avance-row-hover);
+}
+
+.avance-detail-list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avance-detail-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--avance-line);
+  border-left: 3px solid var(--avance-na);
+  border-radius: 0.5rem;
   background: #ffffff;
 }
 
-.avance-buyer-row div > span {
-  margin-top: 0.2rem;
-  color: #64748b;
+.avance-detail-list li.is-terminado { border-left-color: var(--avance-done); }
+.avance-detail-list li.is-en_carga { border-left-color: var(--avance-progress-accent); }
+
+.avance-detail-main strong,
+.avance-detail-main span {
+  display: block;
+}
+
+.avance-detail-main strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.avance-detail-main span {
+  color: var(--sinsa-muted);
+  font-size: 0.75rem;
+}
+
+.avance-state-tag {
+  font-size: 0.75rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.avance-state-tag.is-terminado { color: var(--avance-done); }
+.avance-state-tag.is-en_carga { color: var(--avance-progress); }
+.avance-state-tag.is-sin_carga,
+.avance-state-tag.is-terminado_vacio { color: var(--avance-idle); }
+
+.avance-detail-action.btn {
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+}
+
+/* Pie de la tarjeta: indicación de uso + leyenda */
+.avance-board.card > .avance-board-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--avance-line);
+  background: var(--avance-idle-soft);
+}
+
+.avance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--avance-text);
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.avance-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.avance-legend .avance-chip {
+  width: 2.5rem;
+  min-height: 1.25rem;
+  font-size: 0.6875rem;
+}
+
+.avance-legend-na {
+  display: inline-block;
+  width: 2.5rem;
+  color: var(--avance-na);
+  text-align: center;
+}
+
+.avance-legend .avance-legend-note {
+  color: var(--sinsa-muted);
+  font-style: italic;
+}
+
+.avance-autosave-hint {
+  color: var(--sinsa-muted);
   font-size: 0.78rem;
 }
 
-@media (max-width: 900px) {
-  .avance-buyer-row,
-    .avance-detail-hero {
-      align-items: stretch;
-      flex-direction: column;
-    }
+.avance-board .empty-state {
+  margin: 1rem;
+}
 
+/* --- Tarjetas (móvil) --- */
+.avance-cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem !important;
+  list-style: none;
+}
+
+.avance-card {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--avance-line);
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+.avance-card.is-stale {
+  opacity: 0.6;
+}
+
+.avance-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.avance-card-head strong,
+.avance-card-head small {
+  display: block;
+}
+
+.avance-card-head strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.avance-card-head small {
+  color: var(--sinsa-muted);
+  font-size: 0.72rem;
+}
+
+.avance-card-divisions {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avance-card-divisions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--avance-text);
+  font-size: 0.82rem;
+}
+
+.avance-card-divisions .avance-chip {
+  min-height: 2rem;
+}
+
+/* --- Avisos --- */
+.avance-autosave-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--color-danger-border);
+  border-radius: 0.75rem;
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  font-size: 0.85rem;
+}
+
+.avance-autosave-error > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.avance-autosave-error .btn {
+  min-height: 2rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.avance-icon-btn {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.avance-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  max-width: calc(100vw - 2rem);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.6rem 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+  color: var(--avance-toast-fg);
+  background: var(--avance-toast-bg);
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.25);
+  font-size: 0.85rem;
+  transform: translateX(-50%);
+  animation: avance-toast-in 0.18s ease-out;
+}
+
+.avance-toast > button:not(.avance-icon-btn) {
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  color: var(--avance-toast-action);
+  background: transparent;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+@keyframes avance-toast-in {
+  from { opacity: 0; transform: translate(-50%, 0.5rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.avance-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--avance-backdrop);
+}
+
+.avance-dialog {
+  width: min(28rem, 100%);
+  padding: 1.25rem;
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 0.25);
+}
+
+.avance-dialog h2 {
+  margin: 0 0 0.5rem;
+  color: var(--color-ink);
+  font-family: var(--font-heading);
+  font-size: 1.1rem;
+  font-weight: var(--weight-strong);
+}
+
+.avance-dialog p {
+  margin: 0;
+  color: var(--avance-text);
+  font-size: 0.875rem;
+  line-height: 1.35rem;
+}
+
+.avance-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* --- Responsive --- */
+@media (max-width: 1100px) {
+  .avance-summary {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .avance-page .page-header-toolbar .toolbar-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .avance-page .page-header-toolbar .toolbar-actions .btn {
+    flex: 1 1 auto;
+    min-height: 2.25rem;
+  }
+
+  .avance-deadline {
+    margin-left: 0;
+  }
+
+  .avance-deadline {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .avance-summary-note span {
+    white-space: normal;
+  }
+
+  .avance-stage-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .avance-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .avance-copy {
+    margin-left: 0;
+  }
+
+  .avance-copy-menu {
+    right: auto;
+    left: 0;
+    width: min(19rem, calc(100vw - 3rem));
+  }
+
+  .avance-autosave-hint {
+    display: none;
+  }
+
+  .avance-detail-list li {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avance-bar > span,
+  button.avance-chip,
+  .avance-toast,
+  .avance-spinner {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Vista del comprador (solo su equipo): sin filtros por estado */
+.avance-summary.is-buyer {
+  grid-template-columns: 1fr;
 }

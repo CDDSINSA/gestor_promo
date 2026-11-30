@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, Save, Search, FileSpreadsheet, Trash2, Download } from "lucide-react";
+import { Plus, Save, Search, FileSpreadsheet, Trash2, Download, Settings, Users, BookOpen, Database, Bell, Megaphone, Percent } from "lucide-react";
 import { DIVISIONES_CATALOGO } from "../constants";
 import { classNames, formatVigenciaRange, makeId } from "../utils/common";
 import { Button, Card, CardContent, Header } from "./ui";
@@ -18,14 +18,15 @@ import NotificationRoutingSettings from "../features/notifications/NotificationR
 import MarginSettingsCard from "../features/margins/MarginSettingsCard";
 import { useAuth } from "../hooks/useAuth";
 import { SUPABASE_PROJECT_URL } from "../services/supabase/session";
-import { normalizeRole, ROLES } from "../constants/permissions";
+import { normalizeRole, PERMISSIONS, ROLES } from "../constants/permissions";
+import { usePermissions } from "../hooks/usePermissions";
 import { getCatalogosSinDivisiones, stripCatalogDraftFlags } from "../features/catalogSettings/catalogDivisiones";
 import { catalogStatusChangeFields } from "../features/catalogSettings/catalogStatus";
+import { CATALOG_CHANNEL_OPTIONS } from "../features/catalogSettings/catalogChannels";
 import "../styles/pages/ajustes.page.css";
 
 function Field({ label, value, onChange, type = "text", ...props }) { return <label className="field"><span>{label}</span><input type={type} value={value || ""} onChange={(e) => onChange(e.target.value)} {...props} /></label>; }
 
-const CATALOG_CHANNEL_OPTIONS = ["Retail", "Comasa", "Galerón", "Ferrex", "Proyectos"];
 
 function normalizeDivisionKey(value) {
   return String(value || "")
@@ -56,7 +57,11 @@ export default function AjustesPage({
   isSyncing,
 }) {
   const { appUser } = useAuth();
+  const { can } = usePermissions();
   const isAdmin = normalizeRole(appUser?.rol || appUser?.role) === ROLES.ADMIN;
+  // Compradores y Maestro de SKU son solo de quien administra (manage:settings). El Jefe de Mercadeo
+  // entra a Ajustes con view:settings y solo ve General y Catalogos.
+  const canManageMasters = can(PERMISSIONS.MANAGE_SETTINGS);
   const [selectedId, setSelectedId] = useState(catalogos[0]?.id);
   const [selectedBuyerIndex, setSelectedBuyerIndex] = useState(0);
   const [activeSection, setActiveSection] = useState("general");
@@ -226,15 +231,29 @@ export default function AjustesPage({
   };
 
   return <div className="settings-page">
-    <Header title="Ajustes" subtitle="Configuración administrativa de catálogos, estado del sistema, notificaciones y fuentes maestras." />
-    <div className="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
-      <button type="button" className={activeSection === "general" ? "selected" : ""} onClick={() => setActiveSection("general")}>General</button>
-      <button type="button" className={activeSection === "compradores" ? "selected" : ""} onClick={() => setActiveSection("compradores")}>Compradores</button>
-      <button type="button" className={activeSection === "catalogos" ? "selected" : ""} onClick={() => setActiveSection("catalogos")}>Catalogos</button>
-      <button type="button" className={activeSection === "maestro" ? "selected" : ""} onClick={() => setActiveSection("maestro")}>Maestro de SKU (ERP)</button>
-      {isAdmin && <button type="button" className={activeSection === "notificaciones" ? "selected" : ""} onClick={() => setActiveSection("notificaciones")}>Notificaciones</button>}
-      {isAdmin && <button type="button" className={activeSection === "difusion" ? "selected" : ""} onClick={() => setActiveSection("difusion")}>Difusión</button>}
-      {isAdmin && <button type="button" className={activeSection === "margenes" ? "selected" : ""} onClick={() => setActiveSection("margenes")}>Márgenes</button>}
+    <Header title="Ajustes" subtitle={canManageMasters ? "Configuración administrativa de catálogos, estado del sistema, notificaciones y fuentes maestras." : "Configuración de catálogos y estado del sistema."} />
+    <div className="settings-tabs module-tabs" role="tablist" aria-label="Secciones de ajustes">
+      {[
+        { id: "general", label: "General", icon: Settings, visible: true },
+        { id: "compradores", label: "Compradores", icon: Users, visible: canManageMasters },
+        { id: "catalogos", label: "Catálogos", icon: BookOpen, visible: true },
+        { id: "maestro", label: "Maestro de SKU (ERP)", icon: Database, visible: canManageMasters },
+        { id: "notificaciones", label: "Notificaciones", icon: Bell, visible: isAdmin },
+        { id: "difusion", label: "Difusión", icon: Megaphone, visible: isAdmin },
+        { id: "margenes", label: "Márgenes", icon: Percent, visible: isAdmin },
+      ].filter((tab) => tab.visible).map(({ id, label, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={activeSection === id}
+          className={activeSection === id ? "selected" : ""}
+          onClick={() => setActiveSection(id)}
+        >
+          <Icon size={16} aria-hidden="true" />
+          <span>{label}</span>
+        </button>
+      ))}
     </div>
 
     {isAdmin && activeSection === "notificaciones" && <NotificationRoutingSettings connection={supabaseConnection}/>}
@@ -273,7 +292,7 @@ export default function AjustesPage({
       </CardContent>
     </Card>}
 
-    {activeSection === "compradores" && <Card className="buyers-card settings-section-card">
+    {canManageMasters && activeSection === "compradores" && <Card className="buyers-card settings-section-card">
       <CardContent>
         <div className="toolbar">
           <h2>Configuracion de compradores</h2>
@@ -381,7 +400,7 @@ export default function AjustesPage({
       </Card>
     </div>}
 
-    {activeSection === "maestro" && (
+    {canManageMasters && activeSection === "maestro" && (
       <SkuMasterSettingsCard
         supabaseConnection={supabaseConnection || supabaseSettings}
         supabaseReady={Boolean(supabaseSettings?.url || SUPABASE_PROJECT_URL)}

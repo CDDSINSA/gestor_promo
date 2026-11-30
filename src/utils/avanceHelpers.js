@@ -164,8 +164,18 @@ export function getDivisionOptionsFromCompradores(compradores = [], fallback = [
   return divisiones.length ? divisiones : fallback;
 }
 
+// Debe coincidir con getAvanceCatalogoKey (promoHelpers), que arma la clave al cargar desde Supabase.
+// Por eso no usa normalizeKey: su cambio z -> s hacia que "Gonzalez" o "Cruz" no encontraran su avance.
+function normalizeAvanceKeyPart(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
 export function buildAvanceKey(catalogoId, division, comprador) {
-  return [catalogoId, normalizeKey(division), normalizeKey(comprador)].join("__");
+  return [catalogoId, normalizeAvanceKeyPart(division), normalizeAvanceKeyPart(comprador)].join("__");
 }
 
 export function isAvanceTerminado(avances, catalogoId, division, comprador) {
@@ -187,4 +197,27 @@ export function toggleAvanceTerminado(avances, catalogoId, division, comprador) 
     };
   }
   return next;
+}
+
+// Dueño del avance: Gestión de Avances registra todo a nombre del Senior.
+// Si se elige un Junior que apoya a un Senior, el avance es el de ese Senior.
+export function findAvanceOwner(buyer, compradores = []) {
+  if (!buyer) return null;
+  if (!isCompradorJunior(buyer)) return buyer;
+  const seniors = (compradores || []).filter((item) => item?.activo !== false && !isCompradorJunior(item));
+  return seniors.find((senior) => compradorReferencesSenior(buyer, senior)) || buyer;
+}
+
+// Divisiones del avance de un Senior: las suyas y las de sus Junior, limitadas a las del catálogo
+// (mismo criterio que Gestión de Avances).
+export function getAvanceDivisionsForOwner(owner, compradores = [], catalogDivisions = []) {
+  if (!owner) return [];
+  const juniors = (compradores || []).filter((item) => item?.activo !== false && isCompradorJunior(item) && compradorReferencesSenior(item, owner));
+  const result = [];
+  [getCompradorDivisiones(owner), ...juniors.map(getCompradorDivisiones)].flat().forEach((division) => {
+    if (result.some((item) => sameDivision(item, division))) return;
+    if (catalogDivisions.length && !catalogDivisions.some((item) => sameDivision(item, division))) return;
+    result.push(division);
+  });
+  return result;
 }

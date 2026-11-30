@@ -11,6 +11,7 @@ import { classNames } from "../utils/common";
 import { exportStyledWorkbook } from "../services/excelStyleService";
 import { getModificationExcelDate, isModifiedPromotion, MODIFICATION_DATE_FORMAT } from "../features/consolidado/exportMetadata";
 import { isAnulledPromotion } from "../features/promotions/application/promotionAnulation";
+import { buildDivisionStatusResolver } from "../features/consolidado/divisionStatus";
 import {
   channelMatchesFilter,
   formatDurationHours,
@@ -25,6 +26,7 @@ import { ACTIVITY_TYPES, ALCANCE_TYPES } from "../constants/promoConstants";
 import { allPromoTypes } from "../promoTypes/promoTypeEngine";
 import { getConsolidadoCampaignIds, hasConsolidadoFilters } from "../features/consolidado/consolidadoScope";
 import { PERMISSIONS } from "../constants/permissions";
+import { withoutSpecialRequests } from "../features/home/homeModules";
 import { usePermissions } from "../hooks/usePermissions";
 import { Button, Card, CardContent, Header, Metric } from "./ui";
 import ActivityCombobox from "./ActivityCombobox";
@@ -40,8 +42,11 @@ function firstFilled(...values) {
   return match === undefined ? "" : match;
 }
 
-export default function ConsolidadoPage({ rows, actividades = [], catalogos = [], compradores, campaignLoadingEnabled = false, onEnsureCampaigns, catalogoResumen = [] }) {
+export default function ConsolidadoPage({ rows, actividades: actividadesProp = [], catalogos = [], compradores, campaignLoadingEnabled = false, onEnsureCampaigns, catalogoResumen = [], avanceCatalogos = {}, jerarquiaCategorias = [] }) {
   const { can } = usePermissions();
+  // Quien no entra a Solicitudes (p. ej. Jefe de Mercadeo, que solo ve sus baldosas en Inicio) no ve especiales aquí.
+  const hideSpecialRequests = !can(PERMISSIONS.VIEW_SOLICITUDES);
+  const actividades = useMemo(() => (hideSpecialRequests ? withoutSpecialRequests(actividadesProp) : actividadesProp), [actividadesProp, hideSpecialRequests]);
   const canExport = can(PERMISSIONS.EXPORT_CONSOLIDADO);
   const [compradorFiltro, setCompradorFiltro] = useState("Todos");
   const [tipoFiltro, setTipoFiltro] = useState("Todos");
@@ -54,6 +59,8 @@ export default function ConsolidadoPage({ rows, actividades = [], catalogos = []
   // Carga por campaña: las promociones se descargan al presionar Buscar, segun los filtros.
   const [queryState, setQueryState] = useState({ status: "idle", message: "" });
   const [currentPage, setCurrentPage] = useState(1);
+  // Marcado por defecto: el usuario decide si quita los anulados de la vista y del Excel.
+  const [includeAnulados, setIncludeAnulados] = useState(true);
 
   const activityMap = useMemo(
     () => new Map((actividades || []).map((item) => {
@@ -200,7 +207,7 @@ export default function ConsolidadoPage({ rows, actividades = [], catalogos = []
   };
 
   // Filtro y orden memorizados: paginar no los recalcula.
-  const rowsFiltradas = useMemo(() => (appliedFilters ? rows.filter((row) => {
+  const rowsBuscadas = useMemo(() => (appliedFilters ? rows.filter((row) => {
     const activity = getActivity(row);
     const compradorRow = row.comprador || activity.comprador || activity.solicitante || "Sin comprador";
     const tipoActividad = activity.tipo_actividad || "CATALOGO";
@@ -235,6 +242,16 @@ export default function ConsolidadoPage({ rows, actividades = [], catalogos = []
       || compareText(left.sku, right.sku)
       || compareText(left.id || left.row_id || left.rowId, right.id || right.row_id || right.rowId);
   }) : []), [appliedFilters, rows, activityMap, catalogNameById, activityIdSet]);
+  // La casilla "Incluir anulados" aplica al instante, sin volver a Buscar.
+  const anuladosCount = useMemo(() => rowsBuscadas.filter(isAnulledPromotion).length, [rowsBuscadas]);
+  const rowsFiltradas = useMemo(
+    () => (includeAnulados ? rowsBuscadas : rowsBuscadas.filter((row) => !isAnulledPromotion(row))),
+    [rowsBuscadas, includeAnulados],
+  );
+  const getDivisionStatus = useMemo(
+    () => buildDivisionStatusResolver({ avances: avanceCatalogos, compradores, jerarquiaCategorias }),
+    [avanceCatalogos, compradores, jerarquiaCategorias],
+  );
 
   const totalPages = Math.max(1, Math.ceil(rowsFiltradas.length / CONSOLIDADO_PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
@@ -255,9 +272,10 @@ export default function ConsolidadoPage({ rows, actividades = [], catalogos = []
     ["Descripcion", (row) => row.descripcion || ""],
     ["Cantidad", (row) => getCantidadMinima(row)],
     ["Precio antes c/IVA", (row) => getPrecioAntes(row)],
-    ["Precio ahora", (row) => getPrecioAhora(row)],
+    ["Precio ahora c/IVA", (row) => getPrecioAhora(row)],
     ["Descuento", (row) => row.descuento ?? ""],
     ["Estado", (row) => row.estado_registro || row.estadoRegistro || ""],
+    ["Estado división", (row, activity) => getDivisionStatus(row, getActivityId(row), (activity.tipo_actividad || "CATALOGO") === "CATALOGO")],
     ["Comentario comprador", (row) => firstFilled(row.comentario, row.comentario_comprador)],
     ["Fecha de modificación", (row) => getModificationExcelDate(row)],
   ];
@@ -297,10 +315,14 @@ export default function ConsolidadoPage({ rows, actividades = [], catalogos = []
           <Card className="consolidado-filter-card">
             <CardContent>
               <div className="section-head">
-                <div><h2>Filtros</h2><span role={queryState.status === "error" ? "alert" : undefined}>{queryState.status !== "idle" ? queryState.message : appliedFilters ? `${rowsFiltradas.length} filas visibles` : "Presione Buscar para cargar"}</span></div>
+                <div><h2>Filtros</h2><span role={queryState.status === "error" ? "alert" : undefined}>{queryState.status !== "idle" ? queryState.message : appliedFilters ? `${rowsFiltradas.length} filas visibles${!includeAnulados && anuladosCount ? ` · ${anuladosCount} anuladas ocultas` : ""}` : "Presione Buscar para cargar"}</span></div>
                 <div className="toolbar-actions">
                   <Button variant="outline" onClick={() => void applyFilters()} disabled={queryState.status === "loading"}><Search size={16}/> {queryState.status === "loading" ? "Cargando..." : "Buscar"}</Button>
                   <Button variant="outline" onClick={clearFilters}><X size={16}/> Limpiar</Button>
+                  <label className="consolidado-check" title="Quite la marca para ocultar las promociones anuladas en la tabla y en el Excel">
+                    <input type="checkbox" checked={includeAnulados} onChange={(event) => { setIncludeAnulados(event.target.checked); setCurrentPage(1); }}/>
+                    <span>Incluir anulados</span>
+                  </label>
                   {canExport && <Button variant="outline" onClick={exportXlsx} disabled={!rowsFiltradas.length}><Download size={16}/> Exportar XLSX</Button>}
                 </div>
               </div>

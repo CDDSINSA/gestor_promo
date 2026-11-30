@@ -20,7 +20,7 @@ function getPromotionValidationScopeIds(syncOptions) {
 
 function assertCanSave(connection = {}) {
   const role = normalizeRole(connection.appUser?.rol || connection.role);
-  const canWrite = [ROLES.ADMIN, ROLES.BUYER, ROLES.MARK].includes(role);
+  const canWrite = [ROLES.ADMIN, ROLES.BUYER, ROLES.MARK, ROLES.MARKETING_LEAD].includes(role);
   if (!canWrite) throw new Error("Su rol no tiene permisos para guardar cambios en Supabase.");
 }
 
@@ -174,6 +174,54 @@ export async function saveCatalogToSupabase(connection, data = {}, options = {})
   return mergeCatalogSaveResponses(responses);
 }
 
-export function saveSettingsToSupabase(connection, data = {}, options = {}) {
+/**
+ * Guarda un solo avance de Gestion de Avances (Marcar terminado / Reabrir) sin pasar por el
+ * guardado general. El payload ya viene armado con todas las demas secciones vacias.
+ */
+export async function saveAvanceToSupabase(connection, payload = {}) {
+  assertCanSave(connection);
+  if (!Array.isArray(payload.avances_catalogo) || payload.avances_catalogo.length !== 1) {
+    throw new Error("El guardado de avance espera exactamente un avance.");
+  }
+  return callSaveRpc(connection, withOperationId(payload));
+}
+
+const CATALOG_SETTINGS_RPC = "guardar_catalogos_ajustes";
+
+function isCatalogActivity(activity = {}) {
+  return cleanText(activity.tipo_actividad || activity.tipoActividad || "CATALOGO").toUpperCase() === "CATALOGO";
+}
+
+/**
+ * Catalogos que el Jefe de Mercadeo cambio en Ajustes. El guardado general no escribe campanas
+ * para su rol, asi que los catalogos van por una funcion propia que solo toca los datos del catalogo.
+ */
+export function getCatalogSettingsPayload(data = {}) {
+  const actividades = (data.actividades || []).filter(isCatalogActivity);
+  const ids = new Set(actividades.map((item) => cleanText(item.actividad_id || item.catalogo_id)).filter(Boolean));
+  const catalogos = (data.catalogos || []).filter((item) => ids.has(cleanText(item.catalogo_id || item.id)));
+  return { actividades, catalogos };
+}
+
+async function saveCatalogSettingsAsMarketingLead(connection, data = {}) {
+  const payload = getCatalogSettingsPayload(data);
+  if (!payload.actividades.length) return;
+  try {
+    await callRpc(connection, CATALOG_SETTINGS_RPC, { p_payload: payload });
+  } catch (error) {
+    const message = error?.message || "";
+    if (message.includes(CATALOG_SETTINGS_RPC) && (message.includes("PGRST202") || message.includes("Could not find the function"))) {
+      throw new Error("No se encontro la funcion guardar_catalogos_ajustes en Supabase. Ejecute docs/supabase_g_comercial_rol_jefe_merc.sql antes de guardar catalogos con el rol Jefe de Mercadeo.");
+    }
+    throw error;
+  }
+}
+
+export async function saveSettingsToSupabase(connection, data = {}, options = {}) {
+  const role = normalizeRole(connection?.appUser?.rol || connection?.role);
+  if (role === ROLES.MARKETING_LEAD) {
+    assertCanSave(connection);
+    await saveCatalogSettingsAsMarketingLead(connection, data);
+  }
   return saveCatalogToSupabase(connection, data, options);
 }

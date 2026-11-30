@@ -224,3 +224,51 @@
   gap: 0;
   padding: 0.7rem;
 }
+
+/* Menú (nov-2026): indicador activo en el verde de la marca y grupos con rótulo */
+.sidebar nav button.active {
+  box-shadow: inset 3px 0 0 var(--design-brand);
+}
+
+.nav-group-label {
+  display: block;
+  margin: 0.65rem 0 0.15rem;
+  padding: 0 0.8rem;
+  color: var(--design-text-muted);
+  font-size: 0.68rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sidebar.collapsed .nav-group-label {
+  height: 1px;
+  margin: 0.5rem 0.4rem;
+  padding: 0;
+  background: var(--sinsa-border);
+}
+
+/* Enlace "Saltar al contenido": visible solo al recibir foco con teclado */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: var(--design-brand);
+  color: #fff;
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 3px solid var(--avance-focus);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}

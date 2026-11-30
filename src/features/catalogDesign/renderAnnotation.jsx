@@ -12,13 +12,16 @@ export function renderAnnotation(annotation, key, className = "", eventProps = {
   const anchor = getAnnotationAnchor(annotation);
   const pinRadius = 0.017;
 
+  // Halo blanco bajo el borde: la marca se distingue sobre fondos claros u oscuros sin usar filtros (más fluido).
+  let halo = null;
   let shape = null;
   if (annotation.type === "freehand") {
     const points = Array.isArray(annotation.points)
       ? annotation.points.map((point) => `${clampRatio(point.x)},${clampRatio(point.y)}`).join(" ")
       : "";
     if (!points) return null;
-    shape = <polyline className="annotation-shape" points={points} fill="none" stroke={color} strokeWidth="0.006" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</polyline>;
+    halo = <polyline className="annotation-halo" points={points} fill="none" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>;
+    shape = <polyline className="annotation-shape" points={points} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</polyline>;
   } else {
     const x = clampRatio(annotation.x);
     const y = clampRatio(annotation.y);
@@ -27,14 +30,17 @@ export function renderAnnotation(annotation, key, className = "", eventProps = {
     if (!width || !height) return null;
     const fillColor = hexToRgba(color, 0.16);
     if (annotation.type === "circle") {
-      shape = <ellipse className="annotation-shape" cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} fill={fillColor} stroke={color} strokeWidth="0.006" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</ellipse>;
+      halo = <ellipse className="annotation-halo" cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} fill="none" stroke="#ffffff" strokeWidth="5.5" vectorEffect="non-scaling-stroke"/>;
+      shape = <ellipse className="annotation-shape" cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} fill={fillColor} stroke={color} strokeWidth="3" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</ellipse>;
     } else {
-      shape = <rect className="annotation-shape" x={x} y={y} width={width} height={height} fill={fillColor} stroke={color} strokeWidth="0.006" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</rect>;
+      halo = <rect className="annotation-halo" x={x} y={y} width={width} height={height} fill="none" stroke="#ffffff" strokeWidth="5.5" vectorEffect="non-scaling-stroke"/>;
+      shape = <rect className="annotation-shape" x={x} y={y} width={width} height={height} fill={fillColor} stroke={color} strokeWidth="3" vectorEffect="non-scaling-stroke">{title && <title>{title}</title>}</rect>;
     }
   }
 
   return (
     <g key={key} className={classNames("catalog-design-annotation-group", className)} {...eventProps}>
+      {halo}
       {shape}
       {annotation.commentIndex && (
         <g className="catalog-design-pin" transform={`translate(${clampRatio(anchor.x)}, ${clampRatio(anchor.y)})`}>

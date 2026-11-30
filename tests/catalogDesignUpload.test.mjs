@@ -56,7 +56,7 @@ test("failed confirmation surfaces an actionable error without falling back to d
 
 test("invalid images are rejected before upload and history load failures propagate", async () => {
   const { api, uploads } = await service({ historyError: new Error("history unavailable") });
-  await assert.rejects(api.uploadCatalogDesignPageImage(connection,page,project,{ ...file,type:"application/pdf" }), /Solo se permiten/);
+  await assert.rejects(api.uploadCatalogDesignPageImage(connection,page,project,{ ...file,name:"image.gif",type:"image/gif" }), /Solo se permiten/);
   assert.equal(uploads.length,0);
   await assert.rejects(api.loadCatalogDesignData(connection), /history unavailable/);
 });
@@ -92,4 +92,37 @@ test("an explicit database rejection is not reported as an uncertain save", asyn
   const { api, requests } = await service({ rpcError: error });
   await assert.rejects(api.saveCatalogDesignProjectWithPages({}, { catalogo_id: "CAT", nombre_proyecto: "Project" }, ["P1"]), /No se guardaron cambios/);
   assert.equal(requests.length, 1);
+});
+
+test("PDF art uploads the PDF and its PNG thumbnail with the same name, then registers only the PDF", async () => {
+  const { api, uploads, requests } = await service();
+  const pdf = { name: "pag_3.pdf", type: "application/pdf", size: 20 * 1024 * 1024 };
+  const preview = { type: "image/png", size: 10 };
+  await api.uploadCatalogDesignPageImage(connection, page, project, pdf, { preview });
+  assert.equal(uploads.length, 2);
+  assert.match(uploads[0].url, /\/catalogos\/CAT\/paginas\/page\/[0-9a-f-]{36}\.pdf$/);
+  assert.equal(uploads[1].url, uploads[0].url.replace(/\.pdf$/, ".png"));
+  assert.equal(uploads[0].headers["Content-Type"], "application/pdf");
+  assert.equal(uploads[1].headers["Content-Type"], "image/png");
+  assert.ok(uploads.every((upload) => upload.headers["x-upsert"] === "false"));
+  assert.equal(requests.length, 1);
+  assert.match(JSON.parse(requests[0].body).p_path, /\.pdf$/);
+});
+
+test("PDF art over 50 MB is rejected before upload; a PDF without thumbnail still registers", async () => {
+  const { api, uploads, requests } = await service();
+  await assert.rejects(api.uploadCatalogDesignPageImage(connection, page, project, { name: "p1.pdf", type: "application/pdf", size: 51 * 1024 * 1024 }), /50 MB/);
+  assert.equal(uploads.length, 0);
+  await api.uploadCatalogDesignPageImage(connection, page, project, { name: "p1.pdf", type: "", size: 100 });
+  assert.equal(uploads.length, 1);
+  assert.equal(requests.length, 1);
+});
+
+test("thumbnail path helpers keep images as-is and map PDF art to its PNG", async () => {
+  const { api } = await service();
+  assert.equal(api.isPdfPath("catalogos/C/paginas/P/a.pdf"), true);
+  assert.equal(api.isPdfPath("catalogos/C/paginas/P/a.png"), false);
+  assert.equal(api.getPageThumbnailPath("catalogos/C/paginas/P/a.pdf"), "catalogos/C/paginas/P/a.png");
+  assert.equal(api.getPageThumbnailPath("catalogos/C/paginas/P/a.jpg"), "catalogos/C/paginas/P/a.jpg");
+  assert.equal(api.getPageThumbnailPath(""), "");
 });

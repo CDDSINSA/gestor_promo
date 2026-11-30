@@ -123,15 +123,17 @@ import {
   hasPromoFieldValue,
   isComboRewardRole,
   normalizeCanal,
+  normalizeDivisionesCatalogo,
 } from "../utils/promoHelpers";
 import {
+  findAvanceOwner,
+  getAvanceDivisionsForOwner,
   getCatalogoAvanceId,
   getAuthorizedCompradorNamesForAppUser,
-  getCompradorDivisiones,
   getCompradorNombre,
   isAvanceTerminado,
-  toggleAvanceTerminado,
 } from "../utils/avanceHelpers";
+import { useAvanceAutoSave } from "../features/avances/useAvanceAutoSave";
 import { Button, Card, CardContent, Header } from "./ui";
 import CatalogPromosModal from "./CatalogPromosModal";
 import { SIMPLE_PROMO_MODAL_TYPES, createSimplePromoDraft, getAuditUserLabel } from "../features/promotions/application/simplePromoDraft";
@@ -145,7 +147,7 @@ export { SegmentMultiSelect };
 
 const PROMO_GRID_PAGE_SIZE = 100;
 
-export default function PromosPage({ catalogoActivo, rows, setRows, comentarios, setComentarios, compradores, jerarquiaCategorias = [], segmentosClientes, skuMaster, skuMasterCount = 0, setLogs, skuMasterStatus, onRefreshSkuMaster, onCancelSkuMaster, onSaveSupabase, onSaveSupabaseDirect, onRefreshPromotionScope, promotionScopeRefreshStatus = { type: "idle", message: "" }, supabaseReady, saveSupabaseStatus, isSyncing, avanceCatalogos = {}, setAvanceCatalogos, activityContext = null, initialComprador = "", lockComprador = false, initialTipoPromo = "Descuento", title = "Carga de promociones", subtitle = "Grilla controlada para registrar promociones simples y complejas por comprador.", hideHeader = false, getPromotionSaveStatus = null }) {
+export default function PromosPage({ catalogoActivo, rows, setRows, comentarios, setComentarios, compradores, jerarquiaCategorias = [], segmentosClientes, skuMaster, skuMasterCount = 0, setLogs, skuMasterStatus, onRefreshSkuMaster, onCancelSkuMaster, onSaveSupabase, onSaveSupabaseDirect, onRefreshPromotionScope, promotionScopeRefreshStatus = { type: "idle", message: "" }, supabaseReady, saveSupabaseStatus, isSyncing, avanceCatalogos = {}, setAvanceCatalogos, onSaveAvance, activityContext = null, initialComprador = "", lockComprador = false, initialTipoPromo = "Descuento", title = "Carga de promociones", subtitle = "Grilla controlada para registrar promociones simples y complejas por comprador.", hideHeader = false, getPromotionSaveStatus = null }) {
   const lookupSkus = useSkuLookup();
   const loadAiresCostWeights = useAiresWeightsLoader();
   // AIRES: pesos por costo de la última tabla leída y aviso si no se pudieron consultar.
@@ -281,11 +283,23 @@ export default function PromosPage({ catalogoActivo, rows, setRows, comentarios,
   };
   const hierarchyByDepId = useMemo(() => new Map((jerarquiaCategorias || []).filter((item) => item.activo !== false && item.dep_id).map((item) => [normalizeCanal(item.dep_id), item])), [jerarquiaCategorias]);
   const getMasterDivision = (master, fallback = "") => hierarchyByDepId.get(normalizeCanal(master?.dep_id || master?.dept))?.division || fallback;
-  const buyerDivisionesAvance = selectedBuyerConfig ? getCompradorDivisiones(selectedBuyerConfig) : [];
-  const toggleBuyerAvance = (division) => {
-    if (!setAvanceCatalogos || !currentCatalogoAvanceId || !comprador || !division) return;
-    setAvanceCatalogos((current) => toggleAvanceTerminado(current, currentCatalogoAvanceId, division, comprador));
-  };
+  // El avance se registra a nombre del Senior (igual que en Gestión de Avances). Si el comprador
+  // elegido es un Junior, se muestra y se marca el avance de su Senior.
+  const avanceOwner = findAvanceOwner(selectedBuyerConfig, compradores);
+  const avanceOwnerName = getCompradorNombre(avanceOwner) || comprador;
+  const avanceCatalogo = activityContext || catalogoActivo;
+  const buyerDivisionesAvance = avanceOwner
+    ? getAvanceDivisionsForOwner(avanceOwner, compradores, normalizeDivisionesCatalogo(avanceCatalogo?.divisiones))
+    : [];
+  const avanceAutoSave = useAvanceAutoSave({
+    avances: avanceCatalogos,
+    setAvanceCatalogos,
+    onSaveAvance,
+    canSync: canSyncSupabase,
+    catalogoId: currentCatalogoAvanceId,
+    catalogoNombre: avanceCatalogo?.nombre || avanceCatalogo?.nombre_actividad || "",
+  });
+  const toggleBuyerAvance = (division) => avanceAutoSave.toggle(division, avanceOwnerName);
   const simpleRequiredBulkColumn = tipoActivo === "Precio fijo" ? "precioAhora" : tipoActivo === "Descuento" ? "descuento" : "";
   const isSimpleRequiredValuePaste = bulkColumn === simpleRequiredBulkColumn;
   const {
@@ -1224,7 +1238,7 @@ export default function PromosPage({ catalogoActivo, rows, setRows, comentarios,
   const simplePromoRequiredLabel = simplePromoDraftType === "Precio fijo" ? "Precio ahora c/IVA" : "Descuento";
   const totalDivisiones = buyerDivisionesAvance.length;
   const divisionesTerminadas = buyerDivisionesAvance.filter((division) =>
-    isAvanceTerminado(avanceCatalogos, currentCatalogoAvanceId, division, comprador)
+    isAvanceTerminado(avanceCatalogos, currentCatalogoAvanceId, division, avanceOwnerName)
   ).length;
   const pctAvance = totalDivisiones > 0 ? Math.round((divisionesTerminadas / totalDivisiones) * 100) : 0;
   const activityCommentPanel = <div className="activity-comment-panel"><div className="activity-comment-head"><div><strong>Comentario general</strong><span>{activityCommentStatus}</span></div>{canEditPromos && <Button variant="outline" onClick={() => setShowActivityComment((value) => !value)} disabled={!currentActivityId || !compradorSeleccionado}><MessageSquare size={16}/> {showActivityComment ? "Ocultar" : "Agregar"}</Button>}</div>{latestActivityComment && <div className="activity-comment-latest"><span className={String(latestActivityComment.estado).toLowerCase() === "abierto" ? "pill yellow" : "pill green"}>{latestActivityComment.estado}</span><p>{latestActivityComment.texto || latestActivityComment.comentario}</p></div>}{canEditPromos && showActivityComment && <div className="activity-comment-form"><textarea value={activityCommentDraft} onChange={(e) => setActivityCommentDraft(e.target.value)} placeholder="Ej. 20% de descuento en categoria Puertas" /><div className="button-row"><Button onClick={addActivityComment} disabled={!normalizeValue(activityCommentDraft)}><Save size={16}/> Guardar comentario</Button></div></div>}</div>;
@@ -1300,7 +1314,9 @@ export default function PromosPage({ catalogoActivo, rows, setRows, comentarios,
             <div className="promo-section-header">
               <div>
                 <h3>Avance por División</h3>
-                <p>Marque sus divisiones listas al completar ofertas</p>
+                <p>{avanceOwnerName && avanceOwnerName !== comprador
+                  ? `Avance del equipo de ${avanceOwnerName} · se guarda solo`
+                  : "Marque sus divisiones listas al completar ofertas · se guarda solo"}</p>
               </div>
             </div>
 
@@ -1332,21 +1348,25 @@ export default function PromosPage({ catalogoActivo, rows, setRows, comentarios,
                 </div>
                 <div className="compact-chips-grid">
                   {buyerDivisionesAvance.map((division) => {
-                    const terminado = isAvanceTerminado(avanceCatalogos, currentCatalogoAvanceId, division, comprador);
+                    const terminado = isAvanceTerminado(avanceCatalogos, currentCatalogoAvanceId, division, avanceOwnerName);
+                    const saving = avanceAutoSave.isSaving(division, avanceOwnerName);
                     return (
                       <button
                         key={division}
                         type="button"
                         className={classNames("compact-division-chip", terminado && "selected")}
                         onClick={() => toggleBuyerAvance(division)}
+                        disabled={saving}
+                        aria-pressed={terminado}
                         title={terminado ? `${division} (Terminado - clic para reabrir)` : `${division} (Pendiente - clic para marcar)`}
                       >
                         {terminado ? <CheckCircle2 size={13} className="chip-icon check" /> : <CircleDashed size={13} className="chip-icon" />}
-                        <span className="chip-label">{division}</span>
+                        <span className="chip-label">{saving ? "Guardando..." : division}</span>
                       </button>
                     );
                   })}
                 </div>
+                {avanceAutoSave.error && <p className="status-message error" role="alert">{avanceAutoSave.error}</p>}
               </div>
             )}
 

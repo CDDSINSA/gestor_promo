@@ -43,3 +43,19 @@ test("Saludo según la hora y primer nombre del usuario", () => {
   assert.match(getRoleIntro("MERCADEO"), /diseño/);
   assert.ok(getRoleIntro("desconocido"));
 });
+
+test("baldosas de solicitudes especiales: solo encabezados, sin Fidelización ni archivadas", async () => {
+  const { getSpecialRequestTiles, withoutSpecialRequests } = await import("../src/features/home/homeModules.js");
+  const actividades = [
+    { actividad_id: "CAT-1", tipo_actividad: "CATALOGO", nombre_actividad: "Catálogo" },
+    { actividad_id: "ESP-20261027-001", tipo_actividad: "ESPECIAL", nombre_actividad: "Feria", solicitante: "Marcela", estado: "Nuevo", fecha_creacion: "2026-10-27" },
+    { actividad_id: "ESP-20261101-001", tipo_actividad: "ESPECIAL", nombre_actividad: "Liquidación", estado: "Finalizado", responsable: "Ana", fecha_creacion: "2026-11-01" },
+    { actividad_id: "ESP-20260901-001", tipo_actividad: "ESPECIAL", estado: "Archivado" },
+    { actividad_id: "FID-20261001-001", tipo_actividad: "ESPECIAL", estado: "Nuevo" },
+  ];
+  const tiles = getSpecialRequestTiles(actividades);
+  assert.deepEqual(tiles.map((item) => item.id), ["ESP-20261101-001", "ESP-20261027-001"]);
+  assert.equal(tiles[1].solicitante, "Marcela");
+  assert.equal(tiles[0].responsable, "Ana");
+  assert.deepEqual(withoutSpecialRequests(actividades).map((item) => item.actividad_id), ["CAT-1"]);
+});

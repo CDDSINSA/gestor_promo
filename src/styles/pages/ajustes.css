@@ -9,22 +9,6 @@
   min-width: 0;
 }
 
-.settings-tabs button {
-  border: 1px solid #dbe5ee;
-  border-radius: 0.75rem;
-  background: #ffffff;
-  color: #475569;
-  padding: 0.65rem 1rem;
-  font-size: 0.88rem;
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-
-.settings-tabs button.selected {
-  border-color: #006b3f;
-  background: #e8f5ee;
-  color: #004b2d;
-}
 .broadcast-form .btn { justify-self: start; max-width: 100%; white-space: normal; }
 .broadcast-preview small { color: #64748b; }
 .broadcast-status.success { color: #004b2d; background: #e8f5ee; }

@@ -440,9 +440,6 @@
   opacity: 0.45;
 }
 
-.catalog-design-review-workspace.rail-collapsed {
-  grid-template-columns: 3.2rem minmax(0, 1fr);
-}
 
 .catalog-design-comment-rail {
   display: flex;
@@ -1167,22 +1164,12 @@
   flex-wrap: nowrap;
 }
 
-.catalog-design-page.catalog-design-focus-active .catalog-design-sidebar {
-  display: none !important;
-}
 
-.catalog-design-page.catalog-design-focus-active .catalog-design-layout {
-  grid-template-columns: 1fr !important;
-}
 
 .catalog-design-page.catalog-design-focus-active .catalog-design-viewer-card {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
 }
 
-.catalog-design-page.catalog-design-focus-active .catalog-design-viewer-stage {
-  min-height: 42rem;
-  max-height: 56rem;
-}
 
 .catalog-design-viewer-current-meta {
   display: flex;
@@ -2197,4 +2184,1104 @@
   border: 1px solid var(--design-offer-match-border);
   border-radius: 0.65rem;
   background: var(--design-offer-match-bg);
+}
+
+/* =====================================================================
+   Pestañas del módulo (nov-2026): Gestión de proyectos, Gestión de
+   aprobaciones y Catálogo consolidado
+   ===================================================================== */
+
+.catalog-design-page > .header:has(+ .module-tabs-bar) {
+  margin-bottom: -0.25rem;
+}
+
+/* El subrayado de la pestaña activa queda sobre la línea divisoria */
+.catalog-design-tabs-bar {
+  align-items: flex-end;
+}
+
+.catalog-design-tabs-end {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-left: auto;
+  padding: 0 0 0.35rem;
+}
+
+.catalog-design-tabs-end .btn.catalog-design-refresh-btn,
+.design-hub-card-actions .btn.design-hub-btn {
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.catalog-design-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.catalog-design-tab-panel[hidden] {
+  display: none;
+}
+
+#design-viewer-heading:focus {
+  outline: none;
+}
+
+/* Modo enfoque: solo el visor */
+.catalog-design-page.catalog-design-focus-active > .header,
+.catalog-design-page.catalog-design-focus-active > .module-tabs-bar,
+.catalog-design-page.catalog-design-focus-active .design-context-bar {
+  display: none;
+}
+
+/* --- Barra de proyecto (Aprobaciones y Consolidado) --- */
+.design-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.85rem;
+  background: var(--surface-card);
+}
+
+.design-context-select,
+.design-hub-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+}
+
+.design-context-select select {
+  width: auto;
+  min-width: min(22rem, 60vw);
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0.35rem 2rem 0.35rem 0.75rem;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 0.9rem;
+  background-color: var(--surface-card);
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  font-weight: var(--weight-medium);
+}
+
+.design-context-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  min-width: 0;
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+}
+
+.design-context-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.design-context-due.is-overdue,
+.design-context-due.is-today { color: var(--margin-rojo); }
+.design-context-due.is-soon { color: var(--design-pending); }
+
+.design-context-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.design-context-progress strong {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-design-progress.design-context-progress-track {
+  display: block;
+  width: 5.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.design-context-progress-track .catalog-design-progress-bar {
+  height: 6px;
+}
+
+.design-context-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* --- Gestión de proyectos --- */
+.design-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.design-hub-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.design-hub-summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.8rem;
+  background: var(--surface-card);
+}
+
+.design-hub-summary span {
+  color: var(--design-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.2;
+}
+
+.design-hub-summary strong {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.design-hub-summary .is-pending strong { color: var(--design-pending); }
+.design-hub-summary .is-warning strong { color: var(--margin-rojo); }
+
+.design-hub-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.design-hub-search {
+  display: flex;
+  flex: 0 1 18rem;
+  align-items: center;
+}
+
+.design-hub-search input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding-right: 2rem;
+}
+
+.design-hub-search-clear {
+  position: absolute;
+  right: 0.45rem;
+  display: inline-flex;
+  padding: 0.2rem;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--design-text-muted);
+  cursor: pointer;
+}
+
+.design-hub-filter select {
+  width: auto;
+  min-height: 2.5rem;
+  padding: 0.35rem 2rem 0.35rem 0.75rem;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 0.9rem;
+  background-color: var(--surface-card);
+  color: var(--color-ink);
+  font-size: 0.84rem;
+}
+
+.design-hub-count {
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+}
+
+.design-hub-new {
+  margin-left: auto;
+}
+
+.design-hub-legend {
+  margin-top: -0.25rem;
+}
+
+.design-hub-hidden-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--promo-save-modified-border);
+  border-radius: 0.6rem;
+  background: var(--promo-save-modified-soft);
+  color: var(--promo-save-modified);
+  font-size: 0.8rem;
+}
+
+.design-hub-hidden-note button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.design-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+  gap: 1rem;
+}
+
+.design-hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem 1rem 0.85rem;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.9rem;
+  background: var(--surface-card);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.design-hub-card:hover {
+  border-color: var(--design-border);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.design-hub-card.is-selected {
+  border-color: var(--design-brand);
+}
+
+.design-hub-card.is-closed {
+  background: var(--design-surface-muted);
+}
+
+.design-hub-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.design-hub-card-title {
+  min-width: 0;
+}
+
+.design-hub-card-title h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: 0.98rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.design-hub-card-title span {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--design-text-muted);
+  font-size: 0.78rem;
+}
+
+.design-hub-card-badges {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.design-hub-state,
+.design-hub-working {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.design-hub-working {
+  border: 1px solid var(--design-brand);
+  color: var(--design-brand);
+}
+
+.design-hub-state { background: var(--margin-neutral-soft); color: var(--margin-neutral); }
+.design-hub-state.is-en-diseno { background: var(--design-page-other-bg); color: var(--design-page-other-fg); }
+.design-hub-state.is-en-revision { background: var(--promo-save-modified-soft); color: var(--promo-save-modified); }
+.design-hub-state.is-aprobado { background: var(--design-brand-soft); color: var(--design-brand); }
+.design-hub-state.is-consolidado { background: var(--margin-verde-soft); color: var(--design-state-listas); }
+.design-hub-state.is-cancelado { background: var(--margin-rojo-soft); color: var(--margin-rojo); }
+
+.design-hub-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--design-text-muted);
+  font-size: 0.78rem;
+}
+
+.design-hub-due strong {
+  margin-left: 0.15rem;
+  font-weight: var(--weight-medium);
+}
+
+.design-hub-due.is-overdue,
+.design-hub-due.is-today { color: var(--margin-rojo); }
+.design-hub-due.is-soon { color: var(--design-pending); }
+
+.design-hub-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  color: var(--design-text-muted);
+  font-size: 0.78rem;
+}
+
+.design-hub-progress-head strong {
+  color: var(--color-ink);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-design-progress.design-hub-progress-bar-wrap {
+  display: block;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.design-hub-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.design-hub-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.55rem;
+  background: var(--design-surface-muted);
+}
+
+.design-hub-stats dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--design-text-muted);
+  font-size: 0.74rem;
+}
+
+.design-hub-stats dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.design-hub-stats .is-muted dd { color: var(--design-text-muted); }
+.design-hub-stats .is-pending { background: var(--design-pending-soft); }
+.design-hub-stats .is-pending dd,
+.design-hub-stats .is-pending dt { color: var(--design-pending); }
+.design-hub-stats .is-warning { background: var(--margin-rojo-soft); }
+.design-hub-stats .is-warning dd,
+.design-hub-stats .is-warning dt { color: var(--margin-rojo); }
+
+.design-hub-final {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--design-text-muted);
+  font-size: 0.76rem;
+}
+
+.design-hub-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sinsa-card-border);
+}
+
+.design-hub-edit {
+  margin-left: auto;
+}
+
+.design-hub-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 3rem 1rem;
+  border: 1px dashed var(--sinsa-border);
+  border-radius: 0.9rem;
+  background: var(--surface-card);
+  color: var(--design-text-muted);
+  text-align: center;
+}
+
+.design-hub-empty strong {
+  color: var(--color-ink);
+}
+
+/* --- Catálogo consolidado --- */
+.design-consolidated {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.design-consolidated-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+}
+
+.design-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 0.6rem;
+  background: var(--surface-card);
+}
+
+.design-segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: none;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: var(--design-text-muted);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.design-segmented button[aria-pressed="true"] {
+  background: var(--design-brand);
+  color: var(--surface-card);
+  font-weight: var(--weight-medium);
+}
+
+/* Un solo lenguaje de "seleccionado": el nivel principal (Hojas/PDF) en sólido, los filtros en suave */
+.design-consolidated-toolbar .catalog-design-final-filter.active {
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+}
+
+.design-consolidated-toolbar .catalog-design-final-filter.active span {
+  background: var(--surface-card);
+  color: var(--design-brand);
+}
+
+.design-consolidated-toolbar .catalog-design-final-layout {
+  margin-left: auto;
+}
+
+.design-consolidated-toolbar .catalog-design-final-legend {
+  flex-basis: 100%;
+  order: 3;
+}
+
+.design-consolidated-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.9rem;
+  background: var(--design-surface-muted);
+}
+
+.design-consolidated-note {
+  margin: 0;
+  color: var(--design-text-muted);
+  font-size: 0.78rem;
+}
+
+.design-consolidated-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 4;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.design-consolidated-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface-card);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.design-consolidated-thumb img.is-loaded {
+  opacity: 1;
+}
+
+.design-consolidated-noart {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.75rem;
+  color: var(--design-text-muted);
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.design-consolidated-sheet .catalog-design-final-sheet-num small {
+  color: var(--design-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.design-consolidated-sheet .catalog-design-final-sheet-title {
+  flex: 1 1 auto;
+}
+
+.catalog-design-final-grid.is-large .design-consolidated-thumb {
+  aspect-ratio: auto;
+  min-height: 24rem;
+}
+
+/* PDF final dentro de la pestaña (no popup) */
+.catalog-design-final-embedded {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.9rem;
+  background: var(--surface-card);
+}
+
+.catalog-design-final-embedded .catalog-design-final-body {
+  border-radius: 0 0 0.9rem 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .design-consolidated-thumb img,
+  .design-hub-card { transition: none; }
+}
+
+@media (max-width: 1200px) {
+  .design-hub-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 800px) {
+  .design-hub-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .design-hub-new { margin-left: 0; }
+  .design-context-select,
+  .design-context-select select { width: 100%; min-width: 0; }
+}
+
+/* =====================================================================
+   Visor en pantalla completa (nov-2026): arte + panel de observaciones
+   cubren la ventana para revisar, marcar y comentar sin distracciones.
+   ===================================================================== */
+
+.catalog-design-viewer.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem 1rem;
+  border: none;
+  background: var(--design-surface-muted);
+  animation: catalog-design-fullscreen-in 160ms ease-out;
+}
+
+@keyframes catalog-design-fullscreen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.catalog-design-fullscreen-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.catalog-design-fullscreen-title {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.catalog-design-fullscreen-title strong {
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-design-fullscreen-title span {
+  overflow: hidden;
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-design-fullscreen-hint {
+  flex: 1 1 auto;
+  margin: 0;
+  overflow: hidden;
+  color: var(--design-text-muted);
+  font-size: 0.78rem;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-design-viewer .btn.catalog-design-fullscreen-exit {
+  flex-shrink: 0;
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.catalog-design-fullscreen-exit kbd {
+  padding: 0 0.3rem;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 0.3rem;
+  color: var(--design-text-muted);
+  font-family: inherit;
+  font-size: 0.68rem;
+}
+
+.catalog-design-viewer.is-fullscreen .catalog-design-workspace-toolbar {
+  flex-shrink: 0;
+}
+
+.catalog-design-viewer.is-fullscreen .catalog-design-review-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.catalog-design-viewer.is-fullscreen .catalog-design-viewer-surface {
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.catalog-design-viewer.is-fullscreen .catalog-design-viewer-surface > :only-child {
+  grid-row: 1 / -1;
+}
+
+.catalog-design-viewer.is-fullscreen .catalog-design-viewer-stage,
+.catalog-design-viewer.is-fullscreen .catalog-design-comment-rail {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+/* En pantalla completa el panel lateral se mantiene a la derecha mientras haya espacio */
+@media (max-width: 1140px) and (min-width: 820px) {
+  .catalog-design-viewer.is-fullscreen .catalog-design-review-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem);
+  }
+
+  .catalog-design-viewer.is-fullscreen .catalog-design-review-workspace.rail-collapsed {
+    grid-template-columns: minmax(0, 1fr) 3rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .catalog-design-fullscreen-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-design-viewer.is-fullscreen { animation: none; }
+}
+
+/* En pantalla completa la salida está en la barra superior; se evita el botón duplicado */
+.catalog-design-viewer.is-fullscreen .catalog-design-fullscreen-btn {
+  display: none;
+}
+
+/* Pantallas angostas: el arte arriba y el panel debajo, con altura limitada */
+@media (max-width: 819px) {
+  .catalog-design-viewer.is-fullscreen .catalog-design-review-workspace,
+  .catalog-design-viewer.is-fullscreen .catalog-design-review-workspace.rail-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .catalog-design-viewer.is-fullscreen .catalog-design-comment-rail {
+    height: auto;
+    max-height: 40dvh;
+  }
+}
+
+/* =====================================================================
+   Flujo de revisión (nov-2026): siguiente pendiente y estado de aprobación
+   ===================================================================== */
+
+.catalog-design-next-pending {
+  gap: 0.35rem;
+}
+
+.catalog-design-next-pending-count {
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--design-surface-muted);
+  color: var(--design-text-muted);
+  font-size: 0.7rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-design-next-pending.has-pending .catalog-design-next-pending-count {
+  background: var(--design-pending-soft);
+  color: var(--design-pending);
+}
+
+.catalog-design-next-pending:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.catalog-design-approved-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--avance-done-border);
+  border-radius: 0.9rem;
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+  font-size: 0.82rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   Área de trabajo · ajustes de la auditoría (nov-2026)
+   ===================================================================== */
+
+/* Más espacio para el arte: el visor ocupa el alto de la ventana (sin pasarse) */
+.catalog-design-viewer-stage,
+.catalog-design-comment-rail {
+  height: clamp(24rem, calc(100dvh - 11rem), 46rem);
+  min-height: 0;
+  max-height: none;
+}
+
+/* Encabezado de la tarjeta compacto: el título va en la barra del visor */
+.catalog-design-viewer-card .catalog-design-viewer-toolbar {
+  align-items: center;
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.catalog-design-viewer-card .catalog-design-viewer-header-info {
+  gap: 0;
+}
+
+/* Barra del visor: controles de la misma altura; decisiones siempre a la derecha */
+.catalog-design-workspace-toolbar {
+  --viewer-ctl-h: 2.25rem;
+}
+
+.catalog-design-workspace-toolbar .catalog-design-tool-btn {
+  width: var(--viewer-ctl-h);
+  height: var(--viewer-ctl-h);
+}
+
+.catalog-design-workspace-toolbar .catalog-design-tool-action-btn,
+.catalog-design-workspace-toolbar .catalog-design-segmented-zoom,
+.catalog-design-workspace-toolbar .catalog-design-page-nav-pill,
+.catalog-design-workspace-toolbar .catalog-design-version-pill,
+.catalog-design-workspace-toolbar .catalog-design-quick-state-select,
+.catalog-design-workspace-toolbar .catalog-design-annotation-shapes-group,
+.catalog-design-workspace-toolbar .catalog-design-approved-chip,
+.catalog-design-workspace-toolbar .catalog-design-upload-cta {
+  min-height: var(--viewer-ctl-h);
+  box-sizing: border-box;
+}
+
+.catalog-design-workspace-toolbar .btn.btn-approve-sm,
+.catalog-design-workspace-toolbar .btn.btn-reject-sm,
+.catalog-design-workspace-toolbar .btn.catalog-design-upload-cta {
+  min-height: var(--viewer-ctl-h) !important;
+  padding: 0 0.8rem !important;
+  border-radius: 0.6rem !important;
+  font-size: 0.8rem !important;
+}
+
+.catalog-design-workspace-toolbar .catalog-design-approved-chip {
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.catalog-design-toolbar-group-right {
+  margin-left: auto;
+}
+
+/* "Aprobar" con el verde de la marca (contraste AA) */
+.btn.btn-approve-sm {
+  background: var(--design-brand) !important;
+}
+
+.btn.btn-approve-sm:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--design-brand) 85%, var(--color-ink)) !important;
+}
+
+.btn.btn-approve-sm:disabled {
+  opacity: 0.5;
+}
+
+/* Laptops: los botones con texto pasan a solo icono para mantener una fila */
+@media (max-width: 1440px) {
+  .catalog-design-workspace-toolbar .catalog-design-fullscreen-btn > span,
+  .catalog-design-workspace-toolbar .catalog-design-next-pending > span:not(.catalog-design-next-pending-count) {
+    display: none;
+  }
+}
+
+/* Icono de contraer el panel con contraste suficiente */
+.catalog-design-rail-toggle-btn {
+  color: var(--design-text-muted);
+}
+
+/* Filtros del panel en una fila; el activo en verde suave (no compite con las acciones) */
+.catalog-design-comment-filter-pills {
+  flex-wrap: nowrap;
+}
+
+.catalog-design-comment-filter-pills .catalog-design-filter-pill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.catalog-design-comment-filter-pills .catalog-design-filter-pill:first-child:nth-last-child(3) {
+  flex-basis: 0;
+}
+
+.catalog-design-comment-filter-pills .catalog-design-filter-pill.active {
+  border-color: var(--design-brand) !important;
+  background: var(--design-brand-soft) !important;
+  color: var(--design-brand) !important;
+  box-shadow: none;
+}
+
+.catalog-design-comment-filter-pills .catalog-design-filter-pill.active .catalog-design-filter-label {
+  color: var(--design-brand) !important;
+}
+
+.catalog-design-comment-filter-pills .catalog-design-filter-pill.active .catalog-design-filter-count {
+  background: var(--surface-card) !important;
+  color: var(--design-brand) !important;
+}
+
+/* Tarjeta de observación: el texto es lo principal; autor y estado como datos */
+.catalog-design-comment-item-top .catalog-design-comment-status {
+  margin-left: auto;
+  text-transform: none;
+}
+
+.catalog-design-comment-body-row p {
+  margin: 0;
+  color: var(--sinsa-text);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.catalog-design-comment-item .catalog-design-comment-body-row p.resolved-text {
+  text-decoration: none;
+  color: var(--design-text-muted) !important;
+}
+
+.catalog-design-comment-author {
+  color: var(--design-text-muted);
+  font-size: 0.72rem;
+}
+
+button.catalog-design-comment-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: var(--surface-card);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+button.catalog-design-comment-signal:hover {
+  background: var(--design-surface-muted);
+}
+
+/* Cierre del ciclo del diseñador */
+.catalog-design-cycle-done {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.55rem;
+  margin: 0.6rem 0.75rem 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--avance-done-border);
+  border-radius: 0.7rem;
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+}
+
+.catalog-design-cycle-done strong,
+.catalog-design-cycle-done span {
+  display: block;
+}
+
+.catalog-design-cycle-done strong {
+  font-size: 0.82rem;
+}
+
+.catalog-design-cycle-done span {
+  color: var(--sinsa-text);
+  font-size: 0.76rem;
+}
+
+.catalog-design-cycle-done .catalog-design-cycle-upload {
+  grid-column: 1 / -1;
+  justify-self: start;
+  position: relative;
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* "Por atender" sobre la tira de miniaturas */
+.catalog-design-attention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  margin-left: auto;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.catalog-design-attention-chip span {
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--design-surface-muted);
+  font-weight: var(--weight-strong);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-design-attention-chip.has-items span {
+  background: var(--design-pending-soft);
+  color: var(--design-pending);
+}
+
+.catalog-design-attention-chip.active {
+  border-color: var(--design-brand);
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+}
+
+.catalog-design-pages-header {
+  gap: 0.75rem;
+}
+
+/* Subir arte con teclado: el input queda oculto a la vista pero enfocable */
+input.catalog-design-file-input,
+.catalog-design-upload-cta input.catalog-design-file-input,
+.catalog-design-file-btn input.catalog-design-file-input,
+.catalog-design-filmstrip-upload-btn input.catalog-design-file-input {
+  display: block !important;
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+label:has(> input.catalog-design-file-input) {
+  position: relative;
+}
+
+label:has(> input.catalog-design-file-input:focus-visible) {
+  outline: 2px solid var(--design-brand);
+  outline-offset: 2px;
+}
+
+/* Áreas dibujadas: borde más grueso y visible sobre cualquier arte (halo blanco debajo);
+   el relleno se mantiene. Sin filtros extra para que dibujar siga siendo fluido. */
+.catalog-design-annotation-layer .annotation-shape {
+  stroke-width: 3px;
+}
+
+.catalog-design-annotation-layer polyline.annotation-shape {
+  stroke-width: 3.5px;
+}
+
+.catalog-design-annotation-layer .annotation-halo {
+  stroke-opacity: 0.9;
+  pointer-events: none;
+}
+
+.catalog-design-annotation-layer .saved.selected .annotation-shape {
+  stroke-width: 4.5px;
+}
+
+.catalog-design-annotation-layer .saved.selected .annotation-halo {
+  stroke-width: 7.5px;
+}
+
+.catalog-design-annotation-layer .draft .annotation-shape {
+  stroke-dasharray: 7 4;
 }

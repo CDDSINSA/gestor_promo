@@ -4,6 +4,7 @@ import {
   hasSupabaseConnection,
   createLiveNotification,
   loadSavedPromotionsFromSupabase,
+  saveAvanceToSupabase,
   saveCatalogToSupabase,
   saveSettingsToSupabase,
   saveStoredSupabaseConnection,
@@ -44,6 +45,7 @@ import {
   describeBulkDeleteGroups,
   getDeleteApprovalKey,
 } from "../app/sync/deleteGuard";
+import { buildAvanceOnlyPayload, buildAvanceSaveRow, rememberSavedAvance } from "../app/sync/avanceAutoSave";
 import {
   getFullSyncPayload, compactSupabasePayload, hasSupabaseDeltaChanges, buildSaveOperationSummary,
 } from "../app/sync/savePayload";
@@ -478,9 +480,45 @@ export function useCatalogSync({
     }
   };
 
+  // Autoguardado de Gestion de Avances: cada clic guarda solo ese avance, sin confirmacion y
+  // sin enviar otros cambios pendientes. La pantalla envia los clics uno tras otro.
+  const onSaveAvance = async (avance) => {
+    if (!hasSupabaseConnection(supabaseConnection)) return { ok: true, local: true };
+    if (dataState.status !== "ready") {
+      const message = "Espere a que los datos operativos carguen antes de marcar avances.";
+      setSupabaseStatus({ type: "error", message });
+      return { ok: false, message };
+    }
+    const row = buildAvanceSaveRow(avance, catalogos, compradores);
+    const payload = buildAvanceOnlyPayload(row, createSaveOperation("avance"));
+    try {
+      const response = await saveAvanceToSupabase(supabaseConnection, payload);
+      // El RPC puede omitir el avance sin error (rol sin escritura o id fuera de changed_ids).
+      // Si informa 0 avances actualizados, no se guardó: se avisa en vez de fingir éxito.
+      const saved = Number(response?.cambios?.avances_actualizados ?? response?.cambios?.avancesActualizados);
+      if (Number.isFinite(saved) && saved < 1) {
+        const message = `Supabase no guardó el avance de ${row.division} (0 avances actualizados). Revise el rol del usuario.`;
+        console.warn("[avance] RPC sin cambios", { row, response });
+        setSupabaseStatus({ type: "error", message });
+        return { ok: false, message };
+      }
+      rememberSavedAvance(syncedAvanceStateRef.current, row);
+      setSupabaseStatus({ type: "ready", message: `Avance de ${row.division} guardado (${row.estado}).` });
+      return { ok: true };
+    } catch (error) {
+      console.warn("[avance] Error al guardar", { row, error });
+      const message = error?.code === "42501" || /No autorizado/i.test(error?.message || "")
+        ? `No tiene permiso para cambiar el avance de ${row.comprador} en ${row.division}.`
+        : `No se pudo guardar el avance de ${row.division}. ${error?.message || "Revise la conexion e intente de nuevo."}`;
+      setSupabaseStatus({ type: "error", message });
+      return { ok: false, message };
+    }
+  };
+
   return {
     executePendingSaveAction,
     onSaveSupabase, onRequestSaveSupabase, onRequestSaveSupabaseSettings, onRequestSaveCatalogSettings,
+    onSaveAvance,
     reloadAfterPromotionConflict, keepLocalPromotionConflict, discardLocalPromotionConflict,
   };
 }

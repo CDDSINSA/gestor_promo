@@ -57,7 +57,7 @@ export default function CommentReplies({ comment, connection, canReply, userById
         </div>
       ))}
       <div className="catalog-design-reply-meta">
-        <span>{replies.length}/{MAX_DESIGN_REPLIES} respuestas</span>
+        <span>{replies.length ? `${replies.length} respuesta${replies.length === 1 ? "" : "s"}` : "Sin respuestas"}</span>
         {canReply && replies.length < MAX_DESIGN_REPLIES && !editing && (
           <button type="button" className="catalog-design-comment-status-btn" onClick={() => setEditing(true)}>Responder</button>
         )}

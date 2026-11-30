@@ -690,3 +690,537 @@
   .home-module-card.primary .home-module-title { font-size: 0.95rem; }
   .home-module-card.primary .home-module-desc { padding: 0.75rem 0.95rem 0.9rem; font-size: 0.8rem; }
 }
+
+/* Baldosas de solo lectura (Jefe de Mercadeo): catálogos y solicitudes especiales sin acciones. */
+.home-readonly-note {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.special-tile-strip {
+  background: #7c5fd6;
+}
+
+.special-tile-card:hover {
+  transform: none;
+}
+
+.special-tile-owner {
+  margin: 0.6rem 0 0;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+/* --- Campañas Comerciales: buscador y agrupación por formato de tienda --- */
+.home-catalog-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.home-catalog-tools-filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  min-width: 0;
+}
+
+.search.home-catalog-search {
+  width: 17rem;
+  max-width: 100%;
+}
+
+.search.home-catalog-search input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding-right: 2.35rem;
+}
+
+.search.home-catalog-search input::placeholder {
+  color: var(--home-tools-muted);
+}
+
+.home-catalog-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--home-tools-muted);
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.home-catalog-search-clear:hover {
+  color: var(--home-tools-fg);
+  background: var(--home-tools-hover-bg);
+}
+
+/* La regla global .search svg coloca la lupa a la izquierda; el icono de limpiar va centrado en su botón. */
+.search.home-catalog-search .home-catalog-search-clear svg {
+  position: static;
+  color: inherit;
+  transform: none;
+}
+
+.home-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  color: var(--home-tools-fg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Anula el ancho y el relleno globales de input para que la casilla conserve su tamaño. */
+.home-group-toggle input[type="checkbox"] {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0.25rem;
+  accent-color: var(--design-brand);
+  cursor: pointer;
+}
+
+.home-catalog-title .home-catalog-count {
+  margin: 0;
+  color: var(--home-tools-muted);
+  font-size: 0.8rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home-catalog-count:empty {
+  display: none;
+}
+
+.home-catalog-group + .home-catalog-group {
+  margin-top: 1.6rem;
+}
+
+.home-catalog-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.home-catalog-group-head h3 {
+  margin: 0;
+  color: var(--home-group-fg);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.25rem;
+  font-weight: var(--weight-medium);
+}
+
+.home-catalog-group-count {
+  color: var(--home-tools-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.home-catalog-group-line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--home-group-line);
+}
+
+.home-catalog-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+@media (max-width: 640px) {
+  .home-catalog-tools-filters {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .search.home-catalog-search {
+    width: 100%;
+  }
+}
+
+/* =====================================================================
+   Inicio compacto (nov-2026): franja "Para hoy" y tarjetas de proceso
+   sin texto repetido ni decoración.
+   ===================================================================== */
+
+.home-today {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--sinsa-card-border);
+  border-radius: 0.9rem;
+  background: var(--surface-card);
+}
+
+.home-today h2 {
+  margin: 0 0 0.5rem;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.home-today ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-today-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--sinsa-border);
+  border-left: 4px solid var(--design-text-muted);
+  border-radius: 0.6rem;
+  background: var(--surface-card);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-today-item:hover { border-color: var(--design-border); background: var(--design-surface-muted); }
+.home-today-item.is-urgent { border-left-color: var(--margin-rojo); }
+.home-today-item.is-soon { border-left-color: var(--design-pending); }
+
+.home-today-text { font-size: 0.84rem; font-weight: var(--weight-medium); }
+
+.home-today-detail {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--design-text-muted);
+  font-size: 0.76rem;
+}
+
+.home-today-item.is-urgent .home-today-detail { color: var(--margin-rojo); }
+.home-today-item.is-soon .home-today-detail { color: var(--design-pending); }
+
+.home-today-empty { margin: 0; color: var(--design-text-muted); font-size: 0.82rem; }
+
+/* Tarjetas de proceso compactas */
+.home-hub-canvas {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.home-hub-glow-emerald,
+.home-hub-glow-cyan,
+.hub-tile-desc,
+.hub-tile-features {
+  display: none;
+}
+
+.home-hub-intro {
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+
+.home-hub-title {
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+}
+
+.hub-tile-body {
+  padding-top: 0.75rem;
+  padding-bottom: 0.9rem;
+}
+
+.hub-tile:hover {
+  transform: translateY(-2px);
+}
+
+/* Contraste AA del celeste de Campañas */
+.hub-tile-banner.cyan,
+.hub-cta-button.cyan {
+  background: var(--avance-focus);
+}
+
+.hub-tile-meta {
+  color: rgb(255 255 255 / 0.92);
+}
+
+/* Urgencia en las tarjetas de catálogo y chips de filtro (nov-2026) */
+.catalog-urgency,
+.catalog-overdue {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  background: var(--design-surface-muted);
+  color: var(--design-text-muted);
+}
+
+.catalog-urgency.is-soon { background: var(--design-pending-soft); color: var(--design-pending); }
+.catalog-urgency.is-urgent,
+.catalog-overdue { background: var(--margin-rojo-soft); color: var(--margin-rojo); }
+
+.home-catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.home-catalog-chip {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sinsa-border);
+  border-radius: 999px;
+  background: var(--surface-card);
+  color: var(--design-text-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.home-catalog-chip[aria-pressed="true"] {
+  border-color: var(--design-brand);
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+}
+
+.home-today-item:disabled { cursor: default; }
+
+/* Sobriedad (nov-2026): colores sólidos, sin brillos; accesos directos como tarjeta blanca */
+.hub-tile-banner::after,
+.home-module-banner::after {
+  display: none;
+}
+
+.hub-tile-banner.emerald { background: var(--design-brand); }
+.hub-tile-banner.cyan { background: var(--avance-focus); }
+.hub-tile-banner.violet { background: #5b3fb0; }
+
+.hub-cta-button.cyan { background: var(--avance-focus); box-shadow: none; }
+.hub-tile:hover .hub-cta-button.cyan { background: color-mix(in srgb, var(--avance-focus) 82%, var(--color-ink)); }
+.hub-cta-button.emerald,
+.hub-cta-button.violet { box-shadow: none; }
+.hub-tile:hover { box-shadow: var(--shadow-card-hover); }
+
+.home-module-banner {
+  background: none;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--sinsa-border);
+}
+
+.home-module-icon {
+  background: var(--design-brand-soft);
+  color: var(--design-brand);
+  box-shadow: none;
+}
+
+.home-module-title {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.home-module-banner svg:last-child {
+  color: var(--design-text-muted);
+}
+
+/* Pestañas de Inicio, métricas y tarjeta de catálogo (nov-2026, puntos 8–12) */
+.home-tabs-bar {
+  margin-bottom: 1.25rem;
+}
+
+.home-connection-note {
+  margin: -0.5rem 0 1rem;
+  color: var(--design-text-muted);
+  font-size: 0.75rem;
+}
+
+.home-connection-note.is-off {
+  color: var(--margin-rojo);
+}
+
+/* Un solo control por tarjeta de proceso: el botón cubre toda la tarjeta */
+.hub-tile {
+  cursor: default;
+  user-select: auto;
+}
+
+.hub-tile-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.hub-tile-link:focus-visible {
+  outline: 3px solid var(--avance-focus);
+  outline-offset: 2px;
+}
+
+.hub-tile:has(.hub-tile-link:hover) {
+  border-color: color-mix(in srgb, var(--design-brand) 45%, var(--sinsa-border));
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.catalog-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.catalog-card .catalog-title {
+  margin: 0;
+}
+
+.catalog-stats,
+.catalog-live {
+  margin: 0;
+  color: var(--design-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+}
+
+.catalog-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.catalog-live.is-on {
+  color: var(--design-brand);
+}
+
+.catalog-card-body .catalog-actions {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+.catalog-card-body .catalog-meta-row {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 0.85rem;
+}
+
+.home-hub-intro {
+  align-self: stretch;
+}
+
+/* Procesos comerciales (nov-2026):
+   1) El contenedor ya no tiene fondo ni borde, pero conservaba esquinas redondeadas con overflow
+      oculto: la curva recortaba el título y la sombra de las tarjetas al pasar el mouse.
+   2) Colores de la paleta SINSA: Fidelización verde marca, Campañas naranja SINSA (texto oscuro,
+      contraste 8:1) y Solicitudes especiales pizarra (texto blanco, 10:1). */
+.home-hub-canvas {
+  border-radius: 0;
+  overflow: visible;
+}
+
+.hub-tile-banner.sinsa-orange {
+  background: var(--hub-campanas-bg);
+  color: var(--hub-campanas-fg);
+}
+
+.hub-tile-banner.sinsa-orange .hub-tile-title {
+  color: var(--hub-campanas-fg);
+}
+
+.hub-tile-banner.sinsa-orange .hub-tile-meta {
+  color: color-mix(in srgb, var(--hub-campanas-fg) 85%, transparent);
+}
+
+.hub-tile-banner.sinsa-orange .hub-tile-icon-box {
+  color: var(--hub-campanas-fg);
+  background: color-mix(in srgb, var(--hub-campanas-fg) 10%, transparent);
+  border-color: color-mix(in srgb, var(--hub-campanas-fg) 20%, transparent);
+}
+
+.hub-cta-button.sinsa-orange {
+  background: var(--hub-campanas-bg);
+  color: var(--hub-campanas-fg);
+  box-shadow: none;
+}
+
+.hub-tile:hover .hub-cta-button.sinsa-orange {
+  background: var(--hub-campanas-hover);
+}
+
+.hub-tile-estrategia:hover {
+  border-color: var(--hub-campanas-bg);
+}
+
+.hub-tile-banner.slate {
+  background: var(--hub-especiales-bg);
+  color: var(--hub-especiales-fg);
+}
+
+.hub-cta-button.slate {
+  background: var(--hub-especiales-bg);
+  color: var(--hub-especiales-fg);
+  box-shadow: none;
+}
+
+.hub-tile:hover .hub-cta-button.slate {
+  background: var(--hub-especiales-hover);
+}
+
+.hub-tile-especiales:hover {
+  border-color: var(--hub-especiales-bg);
+}
+
+.hub-feature-check.sinsa-orange { color: var(--hub-campanas-bg); }
+.hub-feature-check.slate { color: var(--hub-especiales-bg); }
+
+/* El borde al pasar el mouse toma el color de cada tarjeta (antes, verde para todas) */
+.hub-tile-estrategia:has(.hub-tile-link:hover) {
+  border-color: color-mix(in srgb, var(--hub-campanas-bg) 55%, var(--sinsa-border));
+}
+
+.hub-tile-especiales:has(.hub-tile-link:hover) {
+  border-color: color-mix(in srgb, var(--hub-especiales-bg) 45%, var(--sinsa-border));
+}

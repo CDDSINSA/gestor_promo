@@ -1,18 +1,20 @@
 import React, { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ZoomOut, ZoomIn, Pencil, Square, Circle, Undo2, Minimize2, Maximize2, ImageUp, CheckCircle2, XCircle, Eye, EyeOff, Layers, Keyboard } from "lucide-react";
+import { ChevronLeft, ChevronRight, SkipForward, ZoomOut, ZoomIn, Pencil, Square, Circle, Undo2, Minimize2, Maximize2, ImageUp, CheckCircle2, XCircle, Eye, EyeOff, Layers, Keyboard } from "lucide-react";
 import { classNames } from "../../utils/common";
 import { Button } from "../../components/ui";
 import { PAGE_STATES, StateBadge, getPageStateLabel } from "./designPresentation";
+import { PAGE_IMAGE_ACCEPT } from "./UploadConfirmModal";
 
 const SHORTCUTS = [
   ["← / →", "Página anterior / siguiente"],
+  ["N", "Siguiente hoja pendiente"],
   ["+ / −", "Acercar / alejar"],
   ["Ctrl + rueda", "Zoom en el punto del cursor"],
   ["0", "Ajustar al ancho"],
   ["H", "Ajustar a la altura"],
   ["Espacio + arrastrar", "Desplazar la imagen"],
-  ["F", "Modo enfoque"],
-  ["Esc", "Salir del enfoque / cerrar"],
+  ["F", "Pantalla completa"],
+  ["Esc", "Salir de pantalla completa / cerrar"],
   ["?", "Mostrar esta ayuda"],
 ];
 
@@ -84,13 +86,16 @@ export default function DesignViewerToolbar({
   draftAnnotations,
   focusMode,
   setFocusMode,
-  openReviewPanel,
   canUploadSelectedPage,
   uploadPageImage,
   canReviewSelectedPage,
-  reviewPage,
-  commentText,
-  setCommentText,
+  approvalState = { canApprove: false, approved: false, reason: "" },
+  onApprove,
+  onRequestAdjust,
+  nextPendingPage = null,
+  pendingForMeCount = 0,
+  onNextPending,
+  pendingLabel = "Pendientes",
   currentPageVersions = [],
   activeVersionNumber = 1,
   latestVersionNumber = 1,
@@ -127,6 +132,19 @@ export default function DesignViewerToolbar({
             </button>
           </div>
 
+          <button
+            type="button"
+            className={classNames("catalog-design-tool-action-btn catalog-design-next-pending", nextPendingPage && "has-pending")}
+            onClick={onNextPending}
+            disabled={!nextPendingPage}
+            title={nextPendingPage ? `Ir a la página ${nextPendingPage.numero_pagina}, la siguiente que espera su acción (N)` : "No hay otras hojas que esperen su acción"}
+            aria-label={nextPendingPage ? `Siguiente pendiente: página ${nextPendingPage.numero_pagina}. ${pendingForMeCount} ${pendingLabel.toLowerCase()} en total` : "No hay otras hojas pendientes"}
+          >
+            <SkipForward size={14} aria-hidden="true"/>
+            <span>Siguiente pendiente</span>
+            <span className="catalog-design-next-pending-count" title={`${pendingForMeCount} ${pendingLabel.toLowerCase()}`}>{pendingForMeCount}</span>
+          </button>
+
           <strong className="catalog-design-page-title-text" title={selectedPage?.titulo_pagina || "Sin página"}>
             {selectedPage ? (selectedPage.titulo_pagina || `Página ${selectedPage.numero_pagina}`) : "Sin página seleccionada"}
           </strong>
@@ -153,9 +171,9 @@ export default function DesignViewerToolbar({
           )}
 
           {selectedPage && currentPageVersions.length <= 1 && selectedPage?.archivo_path && (
-            <div className="catalog-design-version-pill is-single" title="Versión única vigente: v1">
+            <div className="catalog-design-version-pill is-single" title={`Versión vigente: v${activeVersionNumber}`}>
               <Layers size={13} className="catalog-design-version-icon" />
-              <span className="catalog-design-version-select-static">v1</span>
+              <span className="catalog-design-version-select-static">v{activeVersionNumber}</span>
             </div>
           )}
 
@@ -194,6 +212,7 @@ export default function DesignViewerToolbar({
             onClick={toggleAnnotationMode}
             disabled={!canUseAnnotations}
             aria-pressed={annotationMode}
+            aria-label="Señalar sobre el arte"
             title={canUseAnnotations ? (annotationMode ? "Desactivar modo señalar" : "Señalar sobre la imagen (dibujar)") : isHistoricalVersion ? "Modo histórico (solo lectura). Vuelva a la versión actual para señalar." : "Cargue una imagen para poder señalar"}
           >
             <Pencil size={15}/> <span>Señalar</span>
@@ -240,14 +259,17 @@ export default function DesignViewerToolbar({
           </button>
 
           <button
+            id="design-fullscreen-toggle"
             type="button"
-            className={classNames("catalog-design-tool-btn", focusMode && "selected")}
+            className={classNames("catalog-design-tool-action-btn catalog-design-fullscreen-btn", focusMode && "active")}
             onClick={() => setFocusMode((v) => !v)}
-            aria-label={focusMode ? "Salir del modo enfoque" : "Modo enfoque"}
+            disabled={!selectedPage}
             aria-pressed={focusMode}
-            title={focusMode ? "Salir del modo enfoque (F o Esc)" : "Modo enfoque (F)"}
+            aria-label={focusMode ? "Salir de pantalla completa" : "Pantalla completa"}
+            title={focusMode ? "Salir de pantalla completa (F o Esc)" : "Ver la página en pantalla completa para revisar, marcar y comentar (F)"}
           >
-            {focusMode ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
+            {focusMode ? <Minimize2 size={15} aria-hidden="true"/> : <Maximize2 size={15} aria-hidden="true"/>}
+            <span>{focusMode ? "Salir" : "Pantalla completa"}</span>
           </button>
 
           <ShortcutsPopover open={shortcutsOpen} setOpen={setShortcutsOpen}/>
@@ -255,13 +277,13 @@ export default function DesignViewerToolbar({
 
         <div className="catalog-design-toolbar-group-right">
           {canUploadSelectedPage && (
-            <label className="btn btn-outline catalog-design-upload-cta is-secondary" title="Subir o actualizar imagen JPG o PNG de la página">
+            <label className="btn btn-outline catalog-design-upload-cta is-secondary" title="Subir o actualizar el arte de la página (JPG, PNG o PDF)">
               <ImageUp size={15}/> Subir arte
               <input
                 type="file"
-                accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                accept={PAGE_IMAGE_ACCEPT}
+                className="catalog-design-file-input"
                 onChange={(e) => { uploadPageImage(selectedPage, e.target.files?.[0]); e.target.value = ""; }}
-                style={{ display: "none" }}
               />
             </label>
           )}
@@ -271,14 +293,24 @@ export default function DesignViewerToolbar({
               <Button
                 variant="outline"
                 className="btn-reject-sm"
-                onClick={() => { openReviewPanel(); if (!commentText.trim()) setCommentText("Requiere ajuste: "); }}
-                title="Escribir las observaciones y enviar la página a ajustes"
+                onClick={onRequestAdjust}
+                disabled={!selectedPage?.archivo_path}
+                title={selectedPage?.archivo_path ? "Escribir qué hay que corregir y enviar la página a ajustes" : "La página aún no tiene arte"}
               >
                 <XCircle size={15}/> Solicitar ajustes
               </Button>
-              <Button className="btn-approve-sm" onClick={() => reviewPage("aprobada", "aprobacion")} title="Aprobar página para publicación">
-                <CheckCircle2 size={15}/> Aprobar
-              </Button>
+              {approvalState.approved ? (
+                <span className="catalog-design-approved-chip" title={approvalState.reason} role="status">
+                  <CheckCircle2 size={15} aria-hidden="true"/> Aprobada
+                </span>
+              ) : (
+                <span title={approvalState.canApprove ? "Aprobar la página para publicación" : approvalState.reason}>
+                  <Button className="btn-approve-sm" onClick={onApprove} disabled={!approvalState.canApprove} aria-describedby={approvalState.canApprove ? undefined : "design-approve-reason"}>
+                    <CheckCircle2 size={15}/> Aprobar
+                  </Button>
+                  {!approvalState.canApprove && <span id="design-approve-reason" className="catalog-design-sr-only">{approvalState.reason}</span>}
+                </span>
+              )}
             </div>
           )}
         </div>

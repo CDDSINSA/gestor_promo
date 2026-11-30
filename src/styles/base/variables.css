@@ -57,6 +57,9 @@
   --design-toast-bg: #0f172a;
   --design-toast-fg: #f8fafc;
   --design-toast-error-bg: #7f1d1d;
+  /* Diseño: selector de varios compradores (menú desplegable) */
+  --design-popover-bg: #ffffff;
+  --design-popover-shadow: 0 10px 24px rgb(15 23 42 / 0.12);
   /* Carga de promociones: estado de guardado por línea (filtro y marca junto al SKU) */
   --promo-save-new: #1d4ed8;
   --promo-save-new-soft: #eff6ff;
@@ -95,10 +98,62 @@
   --margin-naranja-cell: color-mix(in srgb, var(--margin-naranja-dot) 30%, #ffffff);
   --margin-amarillo-cell: color-mix(in srgb, var(--margin-amarillo-dot) 34%, #ffffff);
   --margin-rojo-cell: color-mix(in srgb, var(--margin-rojo-dot) 26%, #ffffff);
+  /* Inicio > Campañas Comerciales: buscador, casilla y encabezado de grupo por formato de tienda */
+  --home-tools-fg: #334155;
+  --home-tools-muted: #64748b;
+  --home-tools-hover-bg: #f1f5f9;
+  --home-group-fg: #475569;
+  --home-group-line: #dfe8e4;
   --chart-grid: #e2e8f0;
   --chart-track: #f1f5f9;
   --chart-tooltip-bg: #0f172a;
   --chart-tooltip-fg: #f8fafc;
+  /* Gestión de Avances: estados de la matriz comprador × división */
+  --avance-done: #006b3f;
+  --avance-done-fg: #ffffff;
+  --avance-done-soft: #e8f5ee;
+  --avance-done-border: #b7e0ca;
+  --avance-progress: #92400e;
+  --avance-progress-accent: var(--color-sinsa-orange);
+  --avance-progress-soft: #fff7ed;
+  --avance-idle: #64748b;
+  --avance-idle-soft: #f8fafc;
+  --avance-idle-border: #cbd5e1;
+  --avance-empty-bg: #e2e8f0;
+  --avance-empty-fg: #334155;
+  --avance-na: #94a3b8;
+  --avance-text: #334155;
+  --avance-line: #e2e8f0;
+  --avance-row-hover: #f8fafc;
+  --avance-track: #e2e8f0;
+  --avance-focus: #007a94;
+  --avance-danger: #b91c1c;
+  --avance-toast-bg: #0f172a;
+  --avance-toast-fg: #f8fafc;
+  --avance-toast-action: #86efac;
+  --avance-backdrop: rgb(15 23 42 / 0.45);
+  /* Solicitudes especiales: color por estado (punto, columna) y tablero con arrastre */
+  --special-status-nuevo: #60a5fa;
+  --special-status-aprobado: #f59e0b;
+  --special-status-entrabajo: #14b8a6;
+  --special-status-finalizado: #10b981;
+  --special-drop-back: #f59e0b;
+  --special-drop-back-soft: #fef3c7;
+  --special-warning: #c2410c;
+  --special-toast-bg: #0f172a;
+  --special-toast-fg: #f8fafc;
+  --special-toast-action: #86efac;
+  --special-toast-error-bg: #7f1d1d;
+  /* Superficie y sombra de tarjetas (Diseño de catálogos: cuadrícula de proyectos y barras) */
+  --surface-card: #ffffff;
+  --shadow-card-hover: 0 4px 14px rgb(30 60 42 / 0.07);
+  /* Inicio > Procesos comerciales: color por tarjeta (paleta SINSA: verde, naranja, pizarra) */
+  --hub-campanas-bg: var(--color-sinsa-orange);
+  --hub-campanas-fg: var(--color-ink);
+  --hub-campanas-hover: color-mix(in srgb, var(--color-sinsa-orange) 86%, var(--color-ink));
+  --hub-especiales-bg: #334155;
+  --hub-especiales-fg: #ffffff;
+  --hub-especiales-hover: #1f2937;
   --font-body: "Aptos", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Segoe UI Variable Display", "Aptos Display", "Aptos", "Segoe UI", system-ui, sans-serif;
   --weight-regular: 400;

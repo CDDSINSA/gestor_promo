@@ -36,6 +36,7 @@ export {
   loadExportDataFromSupabase,
 } from "./exports";
 export {
+  saveAvanceToSupabase,
   saveCatalogToSupabase,
   saveSettingsToSupabase,
 } from "./save";

@@ -40,3 +40,52 @@ test("Promociones no aparece en el menú: se abre solo desde Inicio o Avances", 
   assert.equal(MOBILE_NAV_ITEMS.some((item) => item.id === "promos"), false);
   assert.equal(NAV_PARENT_MODULE.promos, "home");
 });
+
+test("Jefe de Mercadeo: igual que Marketing en Diseño y Consolidado, Ajustes limitado y baldosas de solo lectura", async () => {
+  const { MODULE_PERMISSIONS, ROLE_LABELS, canAccessModule, isMarketingRole, normalizeRole } = await import("../src/constants/permissions.js");
+  const jefe = ROLES.MARKETING_LEAD;
+  assert.equal(jefe, "JEFE_MERC");
+  assert.equal(ROLE_LABELS[jefe], "Jefe de Mercadeo");
+  assert.equal(normalizeRole("jefe_mercadeo"), jefe);
+  assert.equal(isMarketingRole(jefe), true);
+  assert.equal(isMarketingRole(ROLES.MARK), true);
+  assert.equal(isMarketingRole(ROLES.BUYER), false);
+
+  // Módulos pedidos: Inicio, Ajustes, Seguimiento, Diseño de Catálogos y Consolidado.
+  for (const moduleId of ["home", "ajustes", "seguimiento", "catalogDesign", "consolidado"]) {
+    assert.equal(canAccessModule(jefe, moduleId), true, moduleId);
+  }
+  // No entra a las promociones ni a las solicitudes: solo ve sus baldosas en Inicio.
+  for (const moduleId of ["promos", "solicitudes", "especial", "avances", "fidelizacion", "consulta", "logs", "margenes", "export"]) {
+    assert.equal(canAccessModule(jefe, moduleId), false, moduleId);
+  }
+  assert.equal(roleHasPermission(jefe, PERMISSIONS.VIEW_PROCESS_TILES), true);
+  assert.equal(roleHasPermission(jefe, PERMISSIONS.EDIT_PROMOS), false);
+
+  // Mismo nivel que Marketing en Diseño y Consolidado.
+  for (const permission of [
+    PERMISSIONS.MANAGE_CATALOG_DESIGN, PERMISSIONS.UPLOAD_CATALOG_PAGE, PERMISSIONS.REVIEW_CATALOG_PAGE,
+    PERMISSIONS.MANAGE_MARKETING_COMMENTS, PERMISSIONS.EXPORT_CONSOLIDADO, PERMISSIONS.DOWNLOAD_EXPORTS, PERMISSIONS.SYNC_SUPABASE,
+  ]) {
+    assert.equal(roleHasPermission(jefe, permission), roleHasPermission(ROLES.MARK, permission), permission);
+    assert.equal(roleHasPermission(jefe, permission), true, permission);
+  }
+
+  // Ajustes: entra, pero Compradores y Maestro de SKU siguen siendo solo del Administrador.
+  assert.equal(MODULE_PERMISSIONS.ajustes, PERMISSIONS.VIEW_SETTINGS);
+  assert.equal(roleHasPermission(jefe, PERMISSIONS.MANAGE_SETTINGS), false);
+  assert.equal(roleHasPermission(ROLES.ADMIN, PERMISSIONS.MANAGE_SETTINGS), true);
+  for (const role of [ROLES.BUYER, ROLES.MARK, ROLES.OPER, ROLES.AUD, ROLES.DESIGNER]) {
+    assert.equal(canAccessModule(role, "ajustes"), false, role);
+    assert.equal(roleHasPermission(role, PERMISSIONS.VIEW_PROCESS_TILES), false, role);
+  }
+  // Marketing no cambia.
+  assert.equal(canAccessModule(ROLES.MARK, "export"), true);
+});
+
+test("Jefe de Mercadeo: los catálogos de Ajustes viajan sin solicitudes especiales", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/services/supabase/save.js", import.meta.url), "utf8");
+  assert.match(source, /role === ROLES\.MARKETING_LEAD/);
+  assert.match(source, /guardar_catalogos_ajustes/);
+  assert.match(source, /filter\(isCatalogActivity\)/);
+});
