@@ -436,7 +436,7 @@ export default function FidelizacionPage({
           </button>
         </div>
 
-        <div className="special-request-tabs" role="group" aria-label="Vistas de Fidelización">
+        <div className="module-tabs fidelizacion-view-tabs" role="group" aria-label="Vistas de Fidelización">
           <button
             type="button"
             className={activeTab === "canasto" ? "selected" : ""}

@@ -290,3 +290,9 @@
     animation: none;
   }
 }
+
+/* Pestañas de subvista (Canasto / Solicitudes / Resumen): usan el estilo global .module-tabs
+   de ui-elements.css. Antes dependían de .special-request-tabs, que ya no tiene estilos. */
+.fidelizacion-view-tabs {
+  border-bottom: none;
+}
