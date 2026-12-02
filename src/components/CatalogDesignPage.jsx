@@ -120,7 +120,7 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
   const [pageVersionsList, setPageVersionsList] = useState([]);
   const [selectedVersionByPage, setSelectedVersionByPage] = useState({});
   const [viewerZoom, setViewerZoom] = useState(100);
-  const [pageViewMode, setPageViewMode] = useState("filmstrip");
+  const [pageViewMode, setPageViewMode] = useState("table");
   const [focusMode, setFocusMode] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
