@@ -3,6 +3,7 @@ import DesignImageViewer from "../features/catalogDesign/DesignImageViewer";
 import { getDesignCatalogPromotions, getDesignPageOffers, getDesignPromoPage } from "../features/catalogDesign/designPromotions";
 import DesignSkuOfferCard from "../features/catalogDesign/DesignSkuOfferCard";
 import DesignViewerToolbar from "../features/catalogDesign/DesignViewerToolbar";
+import { printDesignArt } from "../features/catalogDesign/printArt";
 import { clampRatio, stripDraftCoordinates, buildBoxAnnotation, isUsefulAnnotation, getAnnotationAnchor } from "../features/catalogDesign/annotationGeometry";
 import DesignCommentsPanel from "../features/catalogDesign/DesignCommentsPanel";
 import DesignProjectSettings from "../features/catalogDesign/DesignProjectSettings";
@@ -1047,6 +1048,21 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
     }
   };
 
+  // Imprime solo el arte que se está viendo (versión activa), sin marcas ni paneles.
+  const [isPrintingArt, setIsPrintingArt] = useState(false);
+  const printActiveArt = async () => {
+    if (!selectedPage || !selectedImageUrl || isPrintingArt) return;
+    setIsPrintingArt(true);
+    try {
+      const title = `Página ${selectedPage.numero_pagina}${selectedPage.titulo_pagina ? ` - ${selectedPage.titulo_pagina}` : ""} (v${activeVersionNumber})`;
+      await printDesignArt({ url: selectedImageUrl, isPdf: isPdfArt, title });
+    } catch (error) {
+      setStatus({ type: "error", message: error.message || "No se pudo imprimir el arte." });
+    } finally {
+      setIsPrintingArt(false);
+    }
+  };
+
   const performPageUpload = (page, file, preview = null) => {
     if (!file) return Promise.resolve(false);
     return runAction(
@@ -1633,6 +1649,9 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
               latestVersionNumber={latestVersionNumber}
               onSelectVersion={selectVersion}
               isHistoricalVersion={isHistoricalVersion}
+              canPrintArt={Boolean(selectedPage && selectedImageUrl)}
+              isPrintingArt={isPrintingArt}
+              onPrintArt={printActiveArt}
             />
             <div className={classNames("catalog-design-review-workspace", sideRailCollapsed && "rail-collapsed")}>
               {/* Visor a la izquierda; observaciones y SKU en el panel derecho */}

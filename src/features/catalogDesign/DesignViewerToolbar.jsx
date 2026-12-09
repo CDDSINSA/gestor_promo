@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, SkipForward, ZoomOut, ZoomIn, Pencil, Square, Circle, Undo2, Minimize2, Maximize2, ImageUp, CheckCircle2, XCircle, Eye, EyeOff, Layers, Keyboard } from "lucide-react";
+import { ChevronLeft, ChevronRight, SkipForward, ZoomOut, ZoomIn, Pencil, Square, Circle, Undo2, Minimize2, Maximize2, ImageUp, CheckCircle2, XCircle, Eye, EyeOff, Layers, Keyboard, Printer } from "lucide-react";
 import { classNames } from "../../utils/common";
 import { Button } from "../../components/ui";
 import { PAGE_STATES, StateBadge, getPageStateLabel } from "./designPresentation";
@@ -101,6 +101,9 @@ export default function DesignViewerToolbar({
   latestVersionNumber = 1,
   onSelectVersion,
   isHistoricalVersion = false,
+  canPrintArt = false,
+  isPrintingArt = false,
+  onPrintArt,
 }) {
   return (
     <div className="catalog-design-workspace-toolbar">
@@ -270,6 +273,17 @@ export default function DesignViewerToolbar({
           >
             {focusMode ? <Minimize2 size={15} aria-hidden="true"/> : <Maximize2 size={15} aria-hidden="true"/>}
             <span>{focusMode ? "Salir" : "Pantalla completa"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="catalog-design-tool-btn"
+            onClick={onPrintArt}
+            disabled={!canPrintArt || isPrintingArt}
+            aria-label={isPrintingArt ? "Preparando impresión del arte" : "Imprimir el arte de la hoja"}
+            title={canPrintArt ? (isPrintingArt ? "Preparando impresión..." : `Imprimir el arte de esta hoja (v${activeVersionNumber})`) : "La página aún no tiene arte"}
+          >
+            <Printer size={15} aria-hidden="true"/>
           </button>
 
           <ShortcutsPopover open={shortcutsOpen} setOpen={setShortcutsOpen}/>
