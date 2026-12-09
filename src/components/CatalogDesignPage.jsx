@@ -15,6 +15,7 @@ import BulkUploadModal from "../features/catalogDesign/BulkUploadModal";
 import DesignProjectsHub from "../features/catalogDesign/DesignProjectsHub";
 import DesignProjectContextBar from "../features/catalogDesign/DesignProjectContextBar";
 import DesignConsolidatedView from "../features/catalogDesign/DesignConsolidatedView";
+import { getProjectDeleteBlocker, isArchivedProject } from "../features/catalogDesign/designProjectSummary";
 import { BUYER_REVIEW_LABELS, attachPageBuyers, buildPageDownloadName, getBuyerNames, getBuyerReview, pageHasBuyer } from "../features/catalogDesign/pageBuyers";
 import { ANNOTATION_COLOR, CATEGORY_COLORS, CONFIRM_PAGE_STATES, formatDate, getUserLabel, getBuyerLabel, getCommentStatus, getPageStateLabel, normalizeCommentAnnotations } from "../features/catalogDesign/designPresentation";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +46,8 @@ import {
   createLiveNotification,
   addCatalogDesignPageComment,
   saveCatalogDesignProjectWithPages,
+  setCatalogDesignProjectArchived,
+  deleteCatalogDesignProject,
   loadCatalogDesignData,
   reviewCatalogDesignPage,
   updateCatalogDesignPageCommentStatus,
@@ -153,8 +156,8 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
   const [activeView, setActiveView] = useState(() => (canManage ? "proyectos" : "aprobaciones"));
   // Proyecto abierto en Configurar: puede ser otro distinto al de trabajo (desde la cuadrícula).
   const [settingsProjectId, setSettingsProjectId] = useState("");
-  // Confirmación dentro de la app (descartar borrador, aprobar con pendientes):
-  // { title, description, note, confirmLabel, cancelLabel, proceed }.
+  // Confirmación dentro de la app (descartar borrador, aprobar con pendientes, eliminar proyecto):
+  // { title, description?, note, confirmLabel, cancelLabel, tone?, requireAck?, proceed }.
   const [confirmRequest, setConfirmRequest] = useState(null);
   // Preferencias del catálogo consolidado: se conservan al cambiar de pestaña.
   const [consolidatedPrefs, setConsolidatedPrefs] = useState({ mode: "hojas", filter: "all", layout: "grid" });
@@ -183,7 +186,9 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
   const userById = useMemo(() => Object.fromEntries(users.map((user) => [user.id, user])), [users]);
   const buyerById = useMemo(() => Object.fromEntries(buyers.map((buyer) => [buyer.id, buyer])), [buyers]);
   const projectById = useMemo(() => Object.fromEntries(visibleProjects.map((project) => [project.id, project])), [visibleProjects]);
-  const selectedProject = projectById[selectedProjectId] || visibleProjects[0] || null;
+  // Por defecto se abre el primer proyecto no archivado; uno archivado solo se abre a propósito.
+  const defaultProject = visibleProjects.find((project) => !isArchivedProject(project)) || null;
+  const selectedProject = projectById[selectedProjectId] || defaultProject;
   const selectedPage = pages.find((page) => page.id === selectedPageId) || null;
   const selectedProjectCatalogo = selectedProject ? catalogoById[String(selectedProject.catalogo_id || "").trim()] : null;
   const commentCountByPageId = useMemo(() => {
@@ -765,8 +770,8 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
   };
 
   useEffect(() => {
-    setSelectedProjectId((current) => visibleProjects.some((project) => project.id === current) ? current : visibleProjects[0]?.id || "");
-  }, [visibleProjects]);
+    setSelectedProjectId((current) => visibleProjects.some((project) => project.id === current) ? current : defaultProject?.id || "");
+  }, [visibleProjects, defaultProject]);
 
   useEffect(() => {
     setProjectForm((current) => {
@@ -944,6 +949,55 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
       setSettingsSnapshot(null);
       setIsSettingsOpen(false);
     }
+  };
+
+  // Mantenimiento del proyecto (Configurar y tarjetas de la cuadrícula): archivar/restaurar y eliminar.
+  const settingsIsDirty = Boolean(settingsProject && settingsSnapshot) && (
+    ["nombre_proyecto", "estado", "fecha_inicio", "fecha_entrega"].some((field) => (settingsProject[field] || "") !== (settingsSnapshot[field] || ""))
+    || String(targetPageCount) !== String(settingsProjectPageCount || "")
+  );
+  const settingsDeleteBlocker = settingsProject
+    ? getProjectDeleteBlocker(settingsProject, { pages, comments, finals, versions: pageVersionsList })
+    : "";
+
+  const archiveProject = (project, archived) => {
+    if (!project) return Promise.resolve(false);
+    const name = project.nombre_proyecto || "Proyecto sin nombre";
+    return runAction(
+      archived ? "Archivando proyecto..." : "Restaurando proyecto...",
+      async () => { await setCatalogDesignProjectArchived(supabaseConnection, project.id, archived); },
+      archived ? `Proyecto «${name}» archivado. Puede verlo en el filtro Archivados.` : `Proyecto «${name}» restaurado.`,
+    );
+  };
+
+  const archiveSettingsProject = async (archived) => {
+    if (await archiveProject(settingsProject, archived)) {
+      setSettingsSnapshot(null);
+      setIsSettingsOpen(false);
+    }
+  };
+
+  const requestDeleteSettingsProject = () => {
+    const project = settingsProject;
+    if (!project || settingsDeleteBlocker) return;
+    const name = project.nombre_proyecto || "Proyecto sin nombre";
+    const pageCount = settingsProjectPageCount;
+    setSettingsSnapshot(null);
+    setIsSettingsOpen(false);
+    setConfirmRequest({
+      title: `¿Eliminar el proyecto «${name}»?`,
+      description: settingsProjectCatalogo?.nombre ? `Catálogo: ${settingsProjectCatalogo.nombre}` : "Proyecto de diseño",
+      note: `Se eliminarán el proyecto y sus ${pageCount} hoja${pageCount === 1 ? "" : "s"} vacía${pageCount === 1 ? "" : "s"}. Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar proyecto",
+      cancelLabel: "Cancelar",
+      tone: "danger",
+      requireAck: "Entiendo que el proyecto se elimina de forma permanente.",
+      proceed: () => runAction(
+        "Eliminando proyecto...",
+        async () => { await deleteCatalogDesignProject(supabaseConnection, project.id); },
+        `Proyecto «${name}» eliminado.`,
+      ),
+    });
   };
 
   const updateProjectField = (field, value) => {
@@ -1455,6 +1509,7 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
           onOpenApprovals={openProjectIn("aprobaciones")}
           onOpenConsolidated={openProjectIn("consolidado")}
           onEdit={openSettingsFor}
+          onArchive={archiveProject}
         />
       )}
     </div>
@@ -1922,8 +1977,10 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
     {confirmRequest && (
       <ConfirmModal
         title={confirmRequest.title}
-        description={selectedPage ? `Página ${selectedPage.numero_pagina}${selectedPage.titulo_pagina ? ` · ${selectedPage.titulo_pagina}` : ""}` : "Visor"}
+        description={confirmRequest.description ?? (selectedPage ? `Página ${selectedPage.numero_pagina}${selectedPage.titulo_pagina ? ` · ${selectedPage.titulo_pagina}` : ""}` : "Visor")}
         note={confirmRequest.note}
+        tone={confirmRequest.tone}
+        requireAck={confirmRequest.requireAck}
         confirmLabel={confirmRequest.confirmLabel}
         cancelLabel={confirmRequest.cancelLabel}
         onConfirm={() => {
@@ -1950,6 +2007,12 @@ export default function CatalogDesignPage({ catalogos = [], rows = [], supabaseC
         targetPageCount={targetPageCount}
         setTargetPageCount={setTargetPageCount}
         isSaving={status.type === "loading"}
+        maintenance={canManage ? {
+          isDirty: settingsIsDirty,
+          deleteBlocker: settingsDeleteBlocker,
+          onArchive: archiveSettingsProject,
+          onDelete: requestDeleteSettingsProject,
+        } : null}
       />
     )}
 

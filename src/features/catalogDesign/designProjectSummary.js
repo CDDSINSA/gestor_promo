@@ -16,6 +16,41 @@ export function isClosedProject(project) {
   return CLOSED_PROJECT_STATES.has(String(project?.estado || "").toLowerCase());
 }
 
+// Archivado: oculto de la vista normal y del selector de Aprobaciones; se consulta y restaura
+// desde el filtro "Archivados". Solo se archiva un proyecto cerrado (misma regla en la BD).
+export function isArchivedProject(project) {
+  return project?.archivado === true;
+}
+
+export function canArchiveProject(project) {
+  return isClosedProject(project) && !isArchivedProject(project);
+}
+
+/**
+ * Motivo por el que no se puede borrar el proyecto, en minúscula para componer la frase ("" si se puede).
+ * Solo se borra un proyecto sin trabajo: misma regla que el trigger
+ * catalogo_proyecto_diseno_guard_delete (docs/supabase_g_comercial_diseno_archivar_borrar.sql).
+ */
+export function getProjectDeleteBlocker(project, { pages = [], comments = [], finals = [], versions = [] } = {}) {
+  if (!project?.id) return "el proyecto no está disponible";
+  if (finals.some((record) => record.proyecto_id === project.id)) return "ya tiene PDF consolidado";
+  const projectPages = pages.filter((page) => page.proyecto_id === project.id);
+  if (projectPages.some((page) => String(page.archivo_path || "").trim())) return "ya tiene arte subido";
+  const pageIds = new Set(projectPages.map((page) => page.id));
+  if (versions.some((version) => pageIds.has(version.pagina_id))) return "ya tiene versiones de arte";
+  if (comments.some((comment) => pageIds.has(comment.pagina_id))) return "ya tiene observaciones";
+  return "";
+}
+
+// Filtro de la cuadrícula: "activos", "todos" (sin archivados), un estado o "archivados".
+export function matchesHubStateFilter(project, filter) {
+  if (filter === "archivados") return isArchivedProject(project);
+  if (isArchivedProject(project)) return false;
+  if (filter === "activos") return !isClosedProject(project);
+  if (filter === "todos") return true;
+  return String(project?.estado || "planificacion").toLowerCase() === filter;
+}
+
 /**
  * Estado de la fecha de entrega: "none" | "closed" | "overdue" | "today" | "soon" | "ok".
  * `days` es la diferencia en días calendario (negativa si ya venció).

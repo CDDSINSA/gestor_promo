@@ -304,6 +304,29 @@ export async function updateCatalogDesignProject(connection, projectId, changes)
   return patchRowById(connection, "catalogo_proyecto_diseno", projectId, row);
 }
 
+// Archivar / restaurar. La fecha y el usuario los pone la BD; solo se archiva un proyecto
+// Consolidado o Cancelado (docs/supabase_g_comercial_diseno_archivar_borrar.sql).
+export async function setCatalogDesignProjectArchived(connection, projectId, archived) {
+  const row = await updateCatalogDesignProject(connection, projectId, { archivado: Boolean(archived) });
+  if (!row) throw new Error("No se pudo actualizar el proyecto. Verifique sus permisos y pulse Actualizar.");
+  return row;
+}
+
+// Borra un proyecto sin trabajo; la cascada elimina sus hojas vacías. La BD rechaza el borrado
+// si tiene arte, versiones, observaciones o PDF consolidado.
+export async function deleteCatalogDesignProject(connection, projectId) {
+  const id = cleanText(projectId);
+  if (!id) throw new Error("Proyecto no válido.");
+  const deleted = await supabaseRequest(connection, `/rest/v1/catalogo_proyecto_diseno?id=eq.${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Prefer: "return=representation" },
+  });
+  if (!Array.isArray(deleted) || !deleted.length) {
+    throw new Error("No se eliminó el proyecto: no tiene permiso o ya no existe. Pulse Actualizar.");
+  }
+  return deleted[0];
+}
+
 export async function createCatalogDesignPage(connection, page) {
   const row = {
     proyecto_id: page.proyecto_id,

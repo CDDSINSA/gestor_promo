@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHubTotals, buildProjectSummary, getDeliveryLabel, getDeliveryStatus, sortProjectsForHub } from "../src/features/catalogDesign/designProjectSummary.js";
+import { buildHubTotals, buildProjectSummary, canArchiveProject, getDeliveryLabel, getDeliveryStatus, getProjectDeleteBlocker, isArchivedProject, matchesHubStateFilter, sortProjectsForHub } from "../src/features/catalogDesign/designProjectSummary.js";
 
 const today = new Date(2026, 10, 19);
 const pages = [
@@ -59,4 +59,37 @@ test("totales del tablero ignoran proyectos cerrados", () => {
   const projects = [{ id: "A", fecha_entrega: "2026-11-22" }, { id: "B", estado: "cancelado" }];
   const summaries = Object.fromEntries(projects.map((p) => [p.id, buildProjectSummary(p, { pages, comments }, today)]));
   assert.deepEqual(buildHubTotals(projects, summaries), { active: 1, inReview: 1, toApprove: 2, openComments: 2, dueSoon: 1 });
+});
+
+test("solo se archiva un proyecto consolidado o cancelado que no esté archivado", () => {
+  assert.equal(canArchiveProject({ estado: "consolidado" }), true);
+  assert.equal(canArchiveProject({ estado: "cancelado" }), true);
+  assert.equal(canArchiveProject({ estado: "en_revision" }), false);
+  assert.equal(canArchiveProject({ estado: "consolidado", archivado: true }), false);
+  assert.equal(isArchivedProject({ archivado: true }), true);
+  assert.equal(isArchivedProject({}), false);
+});
+
+test("el filtro de la cuadrícula separa los archivados", () => {
+  const abierto = { estado: "en_diseno" };
+  const cerrado = { estado: "consolidado" };
+  const archivado = { estado: "consolidado", archivado: true };
+  assert.deepEqual([abierto, cerrado, archivado].map((p) => matchesHubStateFilter(p, "activos")), [true, false, false]);
+  assert.deepEqual([abierto, cerrado, archivado].map((p) => matchesHubStateFilter(p, "todos")), [true, true, false]);
+  assert.deepEqual([abierto, cerrado, archivado].map((p) => matchesHubStateFilter(p, "consolidado")), [false, true, false]);
+  assert.deepEqual([abierto, cerrado, archivado].map((p) => matchesHubStateFilter(p, "archivados")), [false, false, true]);
+});
+
+test("solo se borra un proyecto sin trabajo", () => {
+  const vacio = { id: "V" };
+  const data = {
+    pages: [{ id: "v1", proyecto_id: "V" }, { id: "v2", proyecto_id: "V", archivo_path: "" }, ...pages],
+    comments, finals: [], versions: [],
+  };
+  assert.equal(getProjectDeleteBlocker(vacio, data), "");
+  assert.equal(getProjectDeleteBlocker({ id: "A" }, data), "ya tiene arte subido");
+  assert.equal(getProjectDeleteBlocker({ id: "B" }, data), "ya tiene observaciones");
+  assert.equal(getProjectDeleteBlocker(vacio, { ...data, versions: [{ pagina_id: "v1" }] }), "ya tiene versiones de arte");
+  assert.equal(getProjectDeleteBlocker(vacio, { ...data, finals: [{ proyecto_id: "V" }] }), "ya tiene PDF consolidado");
+  assert.equal(getProjectDeleteBlocker(null, data), "el proyecto no está disponible");
 });

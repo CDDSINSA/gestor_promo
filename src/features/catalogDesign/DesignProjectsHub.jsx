@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, BookOpenCheck, CalendarDays, ClipboardCheck, FileCheck2, FileText, FolderKanban, MessageSquare, Plus, Search, Settings2, X } from "lucide-react";
+import { AlertTriangle, Archive, ArchiveRestore, BookOpenCheck, CalendarDays, ClipboardCheck, FileCheck2, FileText, FolderKanban, MessageSquare, Plus, Search, Settings2, X } from "lucide-react";
 import { Button } from "../../components/ui";
 import { classNames } from "../../utils/common";
 import { PROJECT_STATES, formatDate, getProjectStateLabel } from "./designPresentation";
-import { buildHubTotals, buildProjectSummary, getDeliveryLabel, isClosedProject, sortProjectsForHub } from "./designProjectSummary";
+import { buildHubTotals, buildProjectSummary, canArchiveProject, getDeliveryLabel, isArchivedProject, isClosedProject, matchesHubStateFilter, sortProjectsForHub } from "./designProjectSummary";
 
 const LEGEND_STATE = { listas: "lista-consolidar", aprobadas: "aprobada", revision: "en-revision", ajustes: "ajustes", enDiseno: "en-diseno", pendientes: "pendiente" };
 
@@ -36,11 +36,13 @@ function ProjectProgress({ summary, isScoped }) {
   );
 }
 
-function ProjectCard({ project, summary, catalogName, isSelected, isScoped, canManage, onOpenApprovals, onOpenConsolidated, onEdit }) {
+function ProjectCard({ project, summary, catalogName, isSelected, isScoped, canManage, onOpenApprovals, onOpenConsolidated, onEdit, onArchive }) {
   const deliveryLabel = getDeliveryLabel(summary.delivery);
   const stateKey = String(project.estado || "planificacion").toLowerCase();
   const name = project.nombre_proyecto || "Proyecto sin nombre";
   const titleId = `design-hub-title-${project.id}`;
+  const isArchived = isArchivedProject(project);
+  const showArchiveAction = canManage && onArchive && (isArchived || canArchiveProject(project));
   return (
     <article className={classNames("design-hub-card", isSelected && "is-selected", isClosedProject(project) && "is-closed")} aria-labelledby={titleId} aria-current={isSelected ? "true" : undefined}>
       <header className="design-hub-card-head">
@@ -50,6 +52,7 @@ function ProjectCard({ project, summary, catalogName, isSelected, isScoped, canM
         </div>
         <div className="design-hub-card-badges">
           {isSelected && <span className="design-hub-working">En trabajo</span>}
+          {isArchived && <span className="design-hub-archived"><Archive size={11} aria-hidden="true"/> Archivado</span>}
           <span className={classNames("design-hub-state", `is-${stateKey.replace(/_/g, "-")}`)}>{getProjectStateLabel(project.estado)}</span>
         </div>
       </header>
@@ -82,6 +85,19 @@ function ProjectCard({ project, summary, catalogName, isSelected, isScoped, canM
         <Button type="button" variant="outline" className="design-hub-btn" onClick={() => onOpenConsolidated(project)} aria-label={`Ver el catálogo consolidado de ${name}`}>
           <BookOpenCheck size={14} aria-hidden="true"/> Consolidado
         </Button>
+        <div className="design-hub-card-tools">
+        {showArchiveAction && (
+          <button
+            type="button"
+            className="catalog-design-tool-action-btn design-hub-archive"
+            onClick={() => onArchive(project, !isArchived)}
+            title={isArchived ? "Devolver el proyecto a la vista normal" : "Ocultar el proyecto finalizado de la vista normal. Se puede restaurar desde el filtro Archivados."}
+            aria-label={`${isArchived ? "Restaurar" : "Archivar"} ${name}`}
+          >
+            {isArchived ? <ArchiveRestore size={15} aria-hidden="true"/> : <Archive size={15} aria-hidden="true"/>}
+            <span className="catalog-design-sr-only">{isArchived ? "Restaurar" : "Archivar"}</span>
+          </button>
+        )}
         <button
           type="button"
           className="catalog-design-tool-action-btn design-hub-edit"
@@ -91,6 +107,7 @@ function ProjectCard({ project, summary, catalogName, isSelected, isScoped, canM
         >
           <Settings2 size={15} aria-hidden="true"/> <span>{canManage ? "Configurar" : "Detalles"}</span>
         </button>
+        </div>
       </footer>
     </article>
   );
@@ -113,6 +130,7 @@ export default function DesignProjectsHub({
   onOpenApprovals,
   onOpenConsolidated,
   onEdit,
+  onArchive,
 }) {
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("activos");
@@ -127,8 +145,7 @@ export default function DesignProjectsHub({
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = projects.filter((project) => {
-      if (stateFilter === "activos" && isClosedProject(project)) return false;
-      if (stateFilter !== "activos" && stateFilter !== "todos" && String(project.estado || "planificacion").toLowerCase() !== stateFilter) return false;
+      if (!matchesHubStateFilter(project, stateFilter)) return false;
       if (!q) return true;
       const catalogName = catalogoById[String(project.catalogo_id || "").trim()]?.nombre || "";
       return `${project.nombre_proyecto || ""} ${catalogName}`.toLowerCase().includes(q);
@@ -136,6 +153,7 @@ export default function DesignProjectsHub({
     return sortProjectsForHub(filtered, summaries);
   }, [projects, summaries, query, stateFilter, catalogoById]);
 
+  const archivedCount = useMemo(() => projects.filter(isArchivedProject).length, [projects]);
   const hasFilters = Boolean(query.trim()) || stateFilter !== "activos";
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
   const selectedHidden = Boolean(selectedProject) && !visible.some((project) => project.id === selectedProjectId);
@@ -162,6 +180,7 @@ export default function DesignProjectsHub({
             <option value="activos">Activos</option>
             <option value="todos">Todos</option>
             {PROJECT_STATES.map((state) => <option key={state} value={state}>{getProjectStateLabel(state)}</option>)}
+            <option value="archivados">Archivados ({archivedCount})</option>
           </select>
         </label>
         <span className="design-hub-count">{visible.length} proyecto{visible.length === 1 ? "" : "s"}</span>
@@ -181,7 +200,7 @@ export default function DesignProjectsHub({
       {selectedHidden && (
         <p className="design-hub-hidden-note" role="note">
           El proyecto en trabajo ({selectedProject.nombre_proyecto}) está oculto por el filtro.
-          <button type="button" onClick={() => { setQuery(""); setStateFilter("todos"); }}>Ver todos</button>
+          <button type="button" onClick={() => { setQuery(""); setStateFilter(isArchivedProject(selectedProject) ? "archivados" : "todos"); }}>{isArchivedProject(selectedProject) ? "Ver archivados" : "Ver todos"}</button>
         </p>
       )}
 
@@ -199,14 +218,15 @@ export default function DesignProjectsHub({
               onOpenApprovals={onOpenApprovals}
               onOpenConsolidated={onOpenConsolidated}
               onEdit={onEdit}
+              onArchive={onArchive}
             />
           ))}
         </div>
       ) : (
         <div className="design-hub-empty">
           <FolderKanban size={32} aria-hidden="true"/>
-          <strong>{projects.length ? "No hay proyectos con estos filtros" : "Aún no hay proyectos"}</strong>
-          <span>{projects.length ? "Cambie el estado o la búsqueda para ver más proyectos." : emptyMessage}</span>
+          <strong>{!projects.length ? "Aún no hay proyectos" : stateFilter === "archivados" && !query.trim() ? "No hay proyectos archivados" : "No hay proyectos con estos filtros"}</strong>
+          <span>{!projects.length ? emptyMessage : stateFilter === "archivados" && !query.trim() ? "Los proyectos consolidados o cancelados que se archiven aparecerán aquí." : "Cambie el estado o la búsqueda para ver más proyectos."}</span>
           {hasFilters && projects.length > 0 && <Button type="button" variant="outline" onClick={() => { setQuery(""); setStateFilter("todos"); }}>Ver todos</Button>}
           {!projects.length && canManage && canCreate && <Button type="button" onClick={onCreate}><Plus size={16} aria-hidden="true"/> Crear el primer proyecto</Button>}
         </div>

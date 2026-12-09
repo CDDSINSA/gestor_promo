@@ -2637,6 +2637,100 @@
   margin-left: auto;
 }
 
+/* Archivar/restaurar (solo icono) y Configurar van juntos a la derecha; si no caben, bajan juntos. */
+.design-hub-card-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.design-hub-card-tools .design-hub-edit {
+  margin-left: 0;
+}
+
+.design-hub-archive {
+  padding-inline: 0.5rem;
+}
+
+.design-hub-archived {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--margin-neutral-soft);
+  color: var(--margin-neutral);
+  font-size: 0.72rem;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+/* Configurar: proyecto archivado y sección de mantenimiento. */
+.catalog-design-archived-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--design-surface-muted);
+  color: var(--design-text-muted);
+  font-size: 0.82rem;
+}
+
+.catalog-design-maintenance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--design-border);
+}
+
+.catalog-design-maintenance h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: var(--weight-medium);
+}
+
+.catalog-design-maintenance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.catalog-design-maintenance-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.catalog-design-maintenance-row strong {
+  color: var(--color-ink);
+  font-size: 0.82rem;
+}
+
+.catalog-design-maintenance-row small {
+  color: var(--design-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.catalog-design-maintenance-row .btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .catalog-design-maintenance-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .design-hub-empty {
   display: flex;
   flex-direction: column;

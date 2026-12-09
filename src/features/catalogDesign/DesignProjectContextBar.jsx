@@ -2,7 +2,7 @@ import React from "react";
 import { CalendarDays, Settings2 } from "lucide-react";
 import { classNames } from "../../utils/common";
 import { formatDate, getProjectStateLabel } from "./designPresentation";
-import { getDeliveryLabel, getDeliveryStatus, isClosedProject, sortProjectsForHub } from "./designProjectSummary";
+import { getDeliveryLabel, getDeliveryStatus, isArchivedProject, isClosedProject, sortProjectsForHub } from "./designProjectSummary";
 
 const SEGMENTS = [
   ["listas", "Listas para consolidar", "is-listas"],
@@ -29,9 +29,12 @@ export default function DesignProjectContextBar({
   const delivery = selectedProject ? getDeliveryStatus(selectedProject) : { status: "none" };
   const deliveryLabel = getDeliveryLabel(delivery);
   // Mismo orden que la cuadrícula de proyectos; los cerrados van aparte.
+  // Los archivados no se listan, salvo el que está abierto (p. ej. desde el filtro Archivados).
   const sorted = sortProjectsForHub(projects);
   const openProjects = sorted.filter((project) => !isClosedProject(project));
-  const closedProjects = sorted.filter((project) => isClosedProject(project));
+  const closedProjects = sorted.filter((project) => isClosedProject(project) && !isArchivedProject(project));
+  const openArchived = selectedProject && isArchivedProject(selectedProject) ? [selectedProject] : [];
+  const hasOptions = openProjects.length + closedProjects.length + openArchived.length > 0;
   const option = (project) => (
     <option key={project.id} value={project.id}>
       {project.nombre_proyecto || "Proyecto sin nombre"} · {getProjectStateLabel(project.estado)}
@@ -44,11 +47,12 @@ export default function DesignProjectContextBar({
         <select
           value={selectedProject?.id || ""}
           onChange={(event) => onSelectProject(event.target.value)}
-          disabled={!projects.length}
+          disabled={!hasOptions}
         >
-          {!projects.length && <option value="">Sin proyectos</option>}
+          {!hasOptions && <option value="">Sin proyectos</option>}
           {openProjects.map(option)}
           {closedProjects.length > 0 && <optgroup label="Consolidados y cancelados">{closedProjects.map(option)}</optgroup>}
+          {openArchived.length > 0 && <optgroup label="Archivado">{openArchived.map(option)}</optgroup>}
         </select>
       </label>
 

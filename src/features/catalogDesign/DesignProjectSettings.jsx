@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
-import { Save, X } from "lucide-react";
+import { Archive, ArchiveRestore, Save, Trash2, X } from "lucide-react";
 import { Button } from "../../components/ui";
 import { Field, PROJECT_STATES, formatDate, getProjectStateLabel } from "./designPresentation";
+import { canArchiveProject, isArchivedProject } from "./designProjectSummary";
 
 // Configuración del proyecto en un modal: libera el espacio vertical que antes ocupaba la tarjeta fija sobre el visor.
 export default function DesignProjectSettings({
@@ -16,6 +17,9 @@ export default function DesignProjectSettings({
   targetPageCount,
   setTargetPageCount,
   isSaving,
+  // Archivar / restaurar / eliminar (solo quien gestiona proyectos):
+  // { isDirty, deleteBlocker, onArchive(archived), onDelete }.
+  maintenance = null,
 }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -26,6 +30,13 @@ export default function DesignProjectSettings({
   }, [onCancel]);
 
   if (!selectedProject) return null;
+
+  // Un proyecto archivado se ve en solo lectura: hay que restaurarlo para editarlo.
+  const isArchived = isArchivedProject(selectedProject);
+  const canEdit = canManage && !isArchived;
+  const showMaintenance = canManage && Boolean(maintenance);
+  const maintenanceLocked = isSaving || Boolean(maintenance?.isDirty);
+  const canArchive = canArchiveProject(selectedProject);
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onCancel}>
@@ -40,7 +51,13 @@ export default function DesignProjectSettings({
           </button>
         </div>
         <div className="modal-body">
-          {canManage ? <>
+          {isArchived && (
+            <p className="catalog-design-archived-note" role="note">
+              <Archive size={15} aria-hidden="true"/>
+              <span>Proyecto archivado{selectedProject.fecha_archivado ? ` el ${formatDate(selectedProject.fecha_archivado)}` : ""}.{canManage ? " Restáurelo para editarlo." : ""}</span>
+            </p>
+          )}
+          {canEdit ? <>
             <Field label="Nombre">
               <input value={selectedProject.nombre_proyecto || ""} onChange={(event) => updateProjectField("nombre_proyecto", event.target.value)} />
             </Field>
@@ -72,12 +89,58 @@ export default function DesignProjectSettings({
               <div><dt>Páginas</dt><dd>{selectedProjectPageCount}</dd></div>
             </dl>
           )}
+
+          {showMaintenance && (
+            <section className="catalog-design-maintenance" aria-labelledby="catalog-design-maintenance-title">
+              <h3 id="catalog-design-maintenance-title">Mantenimiento</h3>
+              {maintenance.isDirty && <p className="catalog-design-field-hint">Guarde o cancele los cambios para archivar o eliminar el proyecto.</p>}
+              <div className="catalog-design-maintenance-row">
+                <div>
+                  <strong>{isArchived ? "Restaurar proyecto" : "Archivar proyecto"}</strong>
+                  <small>
+                    {isArchived
+                      ? "Vuelve a la vista normal y al selector de Gestión de aprobaciones."
+                      : canArchive
+                        ? "Lo oculta de la vista normal y del selector de Gestión de aprobaciones. Se puede restaurar desde el filtro Archivados."
+                        : "Disponible cuando el proyecto esté Consolidado o Cancelado."}
+                  </small>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => maintenance.onArchive(!isArchived)}
+                  disabled={maintenanceLocked || (!isArchived && !canArchive)}
+                >
+                  {isArchived ? <ArchiveRestore size={16} aria-hidden="true"/> : <Archive size={16} aria-hidden="true"/>}
+                  {isArchived ? "Restaurar" : "Archivar"}
+                </Button>
+              </div>
+              <div className="catalog-design-maintenance-row">
+                <div>
+                  <strong>Eliminar proyecto</strong>
+                  <small>
+                    {maintenance.deleteBlocker
+                      ? `No se puede eliminar porque ${maintenance.deleteBlocker}.${isArchived ? "" : canArchive ? " Puede archivarlo." : " Cuando esté finalizado, podrá archivarlo."}`
+                      : "Para proyectos creados por error. Elimina el proyecto y sus hojas vacías; no se puede deshacer."}
+                  </small>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={maintenance.onDelete}
+                  disabled={maintenanceLocked || Boolean(maintenance.deleteBlocker)}
+                >
+                  <Trash2 size={16} aria-hidden="true"/> Eliminar
+                </Button>
+              </div>
+            </section>
+          )}
         </div>
         <div className="modal-actions">
-          <Button variant="outline" type="button" onClick={canManage ? onCancel : onClose}>
-            {canManage ? "Cancelar" : "Cerrar"}
+          <Button variant="outline" type="button" onClick={canEdit ? onCancel : onClose}>
+            {canEdit ? "Cancelar" : "Cerrar"}
           </Button>
-          {canManage && (
+          {canEdit && (
             <Button type="button" onClick={saveSelectedProject} disabled={isSaving}>
               <Save size={16}/> Guardar proyecto
             </Button>
