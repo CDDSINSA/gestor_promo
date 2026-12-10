@@ -224,18 +224,14 @@ function normalizeTemplateSheetRows(rows, config) {
   if (config.mode === "megapack") {
     const principalSkuIndex = findTemplateColumn(header, ["sku principal", "sku_principal", "principal"], 0);
     const principalQtyIndex = findTemplateColumn(header, ["cant principal", "cantidad principal", "cantidad compra", "cant"], 1);
-    const commentIndex = findTemplateColumn(header, ["comentario", "comentarios", "comment"], header.length - 1);
+    const commentIndex = findTemplateColumn(header, ["comentario", "comentarios", "comment"], -1);
+    // Las regalías (Sku2..Sku5 con su Cant) van justo después de la Cant principal, aunque la plantilla traiga columnas antes (p. ej. Página).
+    const firstRewardIndex = principalQtyIndex + 1;
+    const rewardCells = (row) => Array.from({ length: 8 }, (_, offset) => row[firstRewardIndex + offset] || "");
     return [["Sku principal", "Cant", "Sku2", "Cant", "Sku3", "Cant", "Sku4", "Cant", "Sku5", "Cant", "Comentario", "Página"], ...dataRows.map((row) => [
       row[principalSkuIndex] || "",
       row[principalQtyIndex] || "",
-      row[2] || "",
-      row[3] || "",
-      row[4] || "",
-      row[5] || "",
-      row[6] || "",
-      row[7] || "",
-      row[8] || "",
-      row[9] || "",
+      ...rewardCells(row),
       commentIndex >= 0 ? row[commentIndex] || "" : "",
       pageIndex >= 0 ? row[pageIndex] || "" : "",
     ])];
