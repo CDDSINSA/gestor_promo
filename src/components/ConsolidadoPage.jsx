@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Download,
   FileSpreadsheet,
@@ -12,6 +12,8 @@ import { exportStyledWorkbook } from "../services/excelStyleService";
 import { getModificationExcelDate, isModifiedPromotion, MODIFICATION_DATE_FORMAT } from "../features/consolidado/exportMetadata";
 import { isAnulledPromotion } from "../features/promotions/application/promotionAnulation";
 import { buildDivisionStatusResolver } from "../features/consolidado/divisionStatus";
+import { getRowVpn, getUniqueSkus } from "../features/consolidado/skuVpn";
+import { useSkuLookup } from "../features/skuMaster/SkuLookupContext";
 import {
   channelMatchesFilter,
   formatDurationHours,
@@ -61,6 +63,11 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
   const [currentPage, setCurrentPage] = useState(1);
   // Marcado por defecto: el usuario decide si quita los anulados de la vista y del Excel.
   const [includeAnulados, setIncludeAnulados] = useState(true);
+  // VPN: se consulta al maestro de artículos solo para los SKU que se muestran o exportan.
+  const lookupSkus = useSkuLookup();
+  const [skuMaster, setSkuMaster] = useState({});
+  const [vpnLoading, setVpnLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const activityMap = useMemo(
     () => new Map((actividades || []).map((item) => {
@@ -256,6 +263,19 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
   const totalPages = Math.max(1, Math.ceil(rowsFiltradas.length / CONSOLIDADO_PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedRows = rowsFiltradas.slice((safeCurrentPage - 1) * CONSOLIDADO_PAGE_SIZE, safeCurrentPage * CONSOLIDADO_PAGE_SIZE);
+  const pageSkuKey = getUniqueSkus(paginatedRows).join("\n");
+
+  // Trae del maestro el VPN de los SKU de la página visible (la caché de la sesión evita repetir consultas).
+  useEffect(() => {
+    if (!pageSkuKey) return undefined;
+    let cancelled = false;
+    setVpnLoading(true);
+    lookupSkus(pageSkuKey.split("\n"))
+      .then((master) => { if (!cancelled) setSkuMaster(master || {}); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setVpnLoading(false); });
+    return () => { cancelled = true; };
+  }, [pageSkuKey, lookupSkus]);
 
   const exportColumns = [
     ["Nombre actividad", (row, activity) => getActivityName(row, activity)],
@@ -268,6 +288,7 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
     ["Rol", (row) => getTipoSku(row)],
     ["Variante", (row) => row.variante || ""],
     ["SKU", (row) => row.sku || ""],
+    ["VPN", (row, activity, master) => getRowVpn(row, master)],
     ["Página", (row) => firstFilled(row.numero_pagina, row.numPagina, row.num_pagina)],
     ["Descripcion", (row) => row.descripcion || ""],
     ["Cantidad", (row) => getCantidadMinima(row)],
@@ -281,23 +302,37 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
   ];
 
   const exportXlsx = async () => {
-    const sheetRows = [
-      exportColumns.map(([label]) => label),
-      ...rowsFiltradas.map((row) => {
-        const activity = getActivity(row);
-        return exportColumns.map(([, getter]) => getter(row, activity));
-      }),
-    ];
+    setExporting(true);
+    try {
+      // El Excel lleva todas las filas filtradas: se completa el VPN de las que no estén en caché.
+      let master;
+      try {
+        master = await lookupSkus(getUniqueSkus(rowsFiltradas));
+      } catch {
+        setQueryState({ status: "error", message: "No se pudo consultar el VPN en el maestro de artículos. Vuelva a presionar Exportar." });
+        return;
+      }
+      setSkuMaster(master || {});
+      const sheetRows = [
+        exportColumns.map(([label]) => label),
+        ...rowsFiltradas.map((row) => {
+          const activity = getActivity(row);
+          return exportColumns.map(([, getter]) => getter(row, activity, master));
+        }),
+      ];
 
-    await exportStyledWorkbook({
-      sheetName: "Consolidado",
-      rows: sheetRows,
-      dataRows: rowsFiltradas,
-      columnCount: exportColumns.length,
-      isModifiedRow: isModifiedPromotion,
-      columnFormats: [{ column: exportColumns.length, numFmt: MODIFICATION_DATE_FORMAT, width: 25 }],
-      fileName: `consolidado_promociones_${new Date().toISOString().slice(0, 10)}.xlsx`,
-    });
+      await exportStyledWorkbook({
+        sheetName: "Consolidado",
+        rows: sheetRows,
+        dataRows: rowsFiltradas,
+        columnCount: exportColumns.length,
+        isModifiedRow: isModifiedPromotion,
+        columnFormats: [{ column: exportColumns.length, numFmt: MODIFICATION_DATE_FORMAT, width: 25 }],
+        fileName: `consolidado_promociones_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -323,7 +358,7 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
                     <input type="checkbox" checked={includeAnulados} onChange={(event) => { setIncludeAnulados(event.target.checked); setCurrentPage(1); }}/>
                     <span>Incluir anulados</span>
                   </label>
-                  {canExport && <Button variant="outline" onClick={exportXlsx} disabled={!rowsFiltradas.length}><Download size={16}/> Exportar XLSX</Button>}
+                  {canExport && <Button variant="outline" onClick={() => void exportXlsx()} disabled={!rowsFiltradas.length || exporting}><Download size={16}/> {exporting ? "Preparando..." : "Exportar XLSX"}</Button>}
                 </div>
               </div>
               <div className="filter-grid">
@@ -376,6 +411,7 @@ export default function ConsolidadoPage({ rows, actividades: actividadesProp = [
                         <td>{getTipoSku(row)}</td>
                         <td>{row.variante || ""}</td>
                         <td><b>{row.sku}</b></td>
+                        <td>{getRowVpn(row, skuMaster) || <span className="muted">{vpnLoading ? "…" : "—"}</span>}</td>
                         <td style={{ textAlign: "center" }}>{row.numero_pagina || row.numPagina || "-"}</td>
                         <td>{row.descripcion}</td>
                         <td>{getCantidadMinima(row)}</td>

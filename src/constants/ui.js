@@ -54,6 +54,7 @@ export const CONSOLIDADO_TABLE_HEADERS = [
   "Rol",
   "Variante",
   "SKU",
+  "VPN",
   "N° Pág.",
   "Descripci\u00f3n",
   "Cant.",
