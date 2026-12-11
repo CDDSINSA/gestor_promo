@@ -241,13 +241,38 @@ export function buildTimelineModel(items = [], today = new Date()) {
 }
 
 export function getItemGridPosition(item, timeline) {
-  if (!item.start || !item.end) return { gridColumn: "1 / span 1", missing: true };
+  if (!item.start || !item.end) return { gridColumn: "1 / span 1", startIndex: 0, span: 1, missing: true };
   const start = Math.max(0, dayDiff(timeline.start, item.start));
   const end = Math.min(timeline.totalDays - 1, dayDiff(timeline.start, item.end));
+  const span = Math.max(1, end - start + 1);
   return {
-    gridColumn: `${start + 1} / span ${Math.max(1, end - start + 1)}`,
+    gridColumn: `${start + 1} / span ${span}`,
+    startIndex: start,
+    span,
     missing: false,
   };
+}
+
+// Aproximación del ancho de la etiqueta de fechas (0.7rem) para decidir si cabe en la barra.
+const BAR_LABEL_CHAR_PX = 6.4;
+const BAR_LABEL_PADDING_PX = 24;
+const BAR_MIN_WIDTH_PX = 36;
+
+// La fecha debe verse siempre completa: dentro de la barra si cabe; si la barra es corta,
+// junto a ella (a la derecha, o a la izquierda si no queda espacio al final del calendario).
+export function getBarLabelPlacement(position, timeline, label) {
+  const dayWidth = timeline.minWidth / timeline.totalDays;
+  const labelWidth = String(label).length * BAR_LABEL_CHAR_PX + BAR_LABEL_PADDING_PX;
+  const barWidth = Math.max(position.span * dayWidth, BAR_MIN_WIDTH_PX);
+  if (barWidth >= labelWidth) return { side: "inside" };
+  const afterIndex = position.startIndex + position.span;
+  if ((timeline.totalDays - afterIndex) * dayWidth >= labelWidth) {
+    return { side: "after", gridColumn: `${afterIndex + 1} / -1` };
+  }
+  if (position.startIndex * dayWidth >= labelWidth) {
+    return { side: "before", gridColumn: `1 / ${position.startIndex + 1}` };
+  }
+  return { side: "inside" };
 }
 
 export function formatSeguimientoDateRange(item) {
