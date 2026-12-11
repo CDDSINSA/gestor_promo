@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Clock3, Layers3, ListFilter, Rows3, Users } from "lucide-react";
 import { Button, Card, CardContent, Header, Metric } from "./ui";
 import { classNames } from "../utils/common";
@@ -10,6 +10,7 @@ import {
   buildTimelineModel,
   formatSeguimientoDateRange,
   formatTimelineRange,
+  getBarLabelPlacement,
   getItemGridPosition,
   getUniqueBuyers,
   getUniqueTypes,
@@ -69,6 +70,9 @@ function ActivityNameCell({ item, onShowTooltip, onHideTooltip }) {
 function TimelineRow({ item, index, timeline }) {
   const position = getItemGridPosition(item, timeline);
   const color = getBarColor(item, index);
+  const label = position.missing ? "Sin fechas" : formatSeguimientoDateRange(item);
+  const labelPlacement = getBarLabelPlacement(position, timeline, label);
+  // gridRow fijo: la línea de hoy, la barra y la etiqueta comparten la misma fila aunque se solapen.
   return <div
     className={classNames("seguimiento-time-row", position.missing && "missing-dates")}
     style={{
@@ -77,10 +81,14 @@ function TimelineRow({ item, index, timeline }) {
       "--day-width": `${100 / timeline.totalDays}%`,
     }}
   >
-    {timeline.todayOffset !== null && <span className="seguimiento-today-line" style={{ gridColumn: `${timeline.todayOffset + 1}` }} />}
-    <div className="seguimiento-bar" style={{ gridColumn: position.gridColumn }}>
-      <span>{position.missing ? "Sin fechas" : formatSeguimientoDateRange(item)}</span>
+    {timeline.todayOffset !== null && <span className="seguimiento-today-line" style={{ gridColumn: `${timeline.todayOffset + 1}`, gridRow: 1 }} />}
+    <div className="seguimiento-bar" style={{ gridColumn: position.gridColumn, gridRow: 1 }}>
+      {labelPlacement.side === "inside" && <span>{label}</span>}
     </div>
+    {labelPlacement.side !== "inside" && <span
+      className={classNames("seguimiento-bar-label", `is-${labelPlacement.side}`)}
+      style={{ gridColumn: labelPlacement.gridColumn, gridRow: 1 }}
+    >{label}</span>}
   </div>;
 }
 
@@ -92,6 +100,17 @@ export default function SeguimientoGanttPage({ actividades: actividadesProp = []
   const [buyerFilter, setBuyerFilter] = useState("Todos");
   const [typeFilter, setTypeFilter] = useState("Todos");
   const [tooltip, setTooltip] = useState(null);
+  // Ancho real de la columna "Actividad" (fija al desplazar): la fecha de cada barra se
+  // queda pegada justo a su derecha mientras la barra siga a la vista.
+  const cornerRef = useRef(null);
+  const [nameColumnWidth, setNameColumnWidth] = useState(null);
+  useEffect(() => {
+    const corner = cornerRef.current;
+    if (!corner || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setNameColumnWidth(corner.getBoundingClientRect().width));
+    observer.observe(corner);
+    return () => observer.disconnect();
+  }, []);
   const items = useMemo(() => buildSeguimientoItems({ actividades, rows, catalogos, resumen }), [actividades, rows, catalogos, resumen]);
   const buyerOptions = useMemo(() => getUniqueBuyers(items), [items]);
   const typeOptions = useMemo(() => getUniqueTypes(items), [items]);
@@ -152,12 +171,15 @@ export default function SeguimientoGanttPage({ actividades: actividadesProp = []
           <span className="pill green">{filteredItems.length} visibles</span>
         </div>
 
-        <div className="seguimiento-scroll">
+        <div
+          className="seguimiento-scroll"
+          style={nameColumnWidth ? { "--seguimiento-name-width": `${nameColumnWidth}px` } : undefined}
+        >
           <div
             className="seguimiento-board"
             style={{ gridTemplateColumns: `minmax(17rem, 21rem) ${timeline.minWidth}px` }}
           >
-            <div className="seguimiento-corner">Actividad</div>
+            <div className="seguimiento-corner" ref={cornerRef}>Actividad</div>
             <div
               className="seguimiento-time-head"
               style={{ gridTemplateColumns: `repeat(${timeline.totalDays}, minmax(0, 1fr))` }}
