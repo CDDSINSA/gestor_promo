@@ -185,6 +185,8 @@
   height: 1.55rem;
   align-items: center;
   overflow: hidden;
+  /* clip recorta igual que hidden pero no crea contenedor de scroll, así la fecha puede ser sticky. */
+  overflow: clip;
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 999px;
   background: linear-gradient(90deg, var(--bar-color), color-mix(in srgb, var(--bar-color) 78%, #ffffff));
@@ -198,6 +200,36 @@
 }
 
 .seguimiento-time-row.missing-dates .seguimiento-bar span {
+  color: #64748b;
+}
+
+/* Al desplazar a la derecha, la fecha se queda visible al inicio de la parte visible de la barra. */
+.seguimiento-bar > span {
+  position: sticky;
+  left: var(--seguimiento-name-width, 21rem);
+}
+
+/* Fecha fuera de la barra cuando la barra es demasiado corta para mostrarla completa. */
+.seguimiento-bar-label {
+  position: relative;
+  z-index: 2;
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 0.7rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.seguimiento-bar-label.is-before {
+  justify-self: end;
+}
+
+.seguimiento-time-row.missing-dates .seguimiento-bar-label {
   color: #64748b;
 }
 
